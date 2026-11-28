@@ -1,0 +1,4 @@
+executor,host,tasks,run_s,cpu_s,peak_jvm_heap_mib,peak_onheap_exec_mib,peak_onheap_storage_mib,peak_rss_mib
+0,spark-worker-2,30,1850.8,1108.4,892,414,1,1222
+1,spark-worker-1,29,832.9,337.0,462,180,0,766
+driver,?,0,0.0,0.0,125,0,1,491

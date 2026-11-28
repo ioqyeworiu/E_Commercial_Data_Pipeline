@@ -26,6 +26,7 @@ from core.queries import clear_cache, date_bounds, mart_updated_at  # noqa: E402
 from core.sql_catalog import catalog, sql_dir  # noqa: E402
 
 UI.inject_css()
+st.logo("assets/logo.svg", size="large", icon_image="assets/logo_icon.svg")
 
 pages = {
     "Thị trường": [
@@ -62,17 +63,15 @@ except Exception as exc:
     st.stop()
 
 with st.sidebar:
-    st.markdown(
-        "<div style='font-weight:700;font-size:1.05rem;margin-bottom:.1rem'>Thị trường TMĐT · Tiki.vn</div>"
-        "<div class='note'>Pipeline crawl → Kafka → Spark → ClickHouse → data mart</div>",
-        unsafe_allow_html=True,
-    )
-    st.divider()
     upd = mart_updated_at()
-    st.caption(
-        f"**Dữ liệu bán:** {d_min:%d/%m/%Y} – {d_max:%d/%m/%Y} · {n_days} ngày tin cậy  \n"
-        + (f"**Mart cập nhật:** {upd:%d/%m/%Y %H:%M}  \n" if upd else "")
-        + f"**Truy vấn:** {len(cat.queries)} truy vấn từ `query_dashboard/`"
+    st.markdown(
+        "<div class='side-card'>"
+        f"<div><span class='dot'></span><b>Dữ liệu đến {d_max:%d/%m/%Y}</b></div>"
+        f"<div>Từ {d_min:%d/%m/%Y} · {n_days} ngày tin cậy</div>"
+        + (f"<div>Mart cập nhật {upd:%d/%m/%Y %H:%M}</div>" if upd else "")
+        + f"<div>{len(cat.queries)} truy vấn · crawl Tiki.vn → Kafka → Spark → ClickHouse</div>"
+        "</div>",
+        unsafe_allow_html=True,
     )
     st.button("Làm mới dữ liệu", icon=":material/refresh:", on_click=clear_cache, width="stretch",
               help="Kết quả truy vấn được cache 10 phút. Bấm để đọc lại data mart ngay (vd. sau khi chạy lại loader mart).")
@@ -83,7 +82,10 @@ with st.sidebar:
             "- **Tăng trưởng** so sánh trung bình/ngày của kỳ đang xem với kỳ liền trước cùng độ dài.\n"
             "- Tỉ lệ luôn là `tổng tử / tổng mẫu`, không lấy trung bình của trung bình.\n"
             "- Thị phần, xếp hạng brand / seller bỏ nhóm \"Không rõ\".\n"
-            "- Rê chuột lên biểu tượng ⓘ cạnh tiêu đề biểu đồ để xem ghi chú gốc trong file SQL."
+            "- Rê chuột lên biểu tượng ⓘ cạnh tiêu đề biểu đồ để xem ghi chú gốc trong file SQL.\n"
+            "- **Màu có nghĩa:** xanh đậm = điểm cần nhìn / chiều tăng, xám = bối cảnh, cam = ngày sale, "
+            "đỏ = chiều xấu, đỏ thẫm kèm nhãn = cảnh báo."
         )
+    UI.default_light_theme()
 
 pg.run()

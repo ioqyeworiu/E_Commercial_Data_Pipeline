@@ -1,0 +1,9 @@
+{
+  "label": "B2-M",
+  "app_id": "app-20261117043540-0002",
+  "start_ms": 1794890137761,
+  "end_ms": 1794892360779,
+  "app_dur_s": 2223.0,
+  "spill_mem_mib": 0,
+  "spill_disk_mib": 0
+}

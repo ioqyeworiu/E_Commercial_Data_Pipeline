@@ -1,6 +1,7 @@
 """Thành phần giao diện dùng chung: định dạng số, card biểu đồ, bảng, thẻ KPI, CSS."""
 from __future__ import annotations
 
+import contextlib
 import html
 import math
 from contextlib import contextmanager
@@ -89,37 +90,147 @@ def money_scale(values) -> tuple[float, str]:
 
 
 # ---------------------------------------------------------------------------------------------------
-# CSS
+# CSS: theme trắng hiện đại, dịu mắt (màu lấy từ theme.tokens() nên đúng cho cả sáng lẫn tối)
 # ---------------------------------------------------------------------------------------------------
+PAGE_ICONS = {1: "monitoring", 2: "category", 3: "storefront", 4: "sell", 5: "reviews", 6: "inventory_2"}
+
+
 def inject_css() -> None:
     t = theme.tokens()
+    primary = t.series[0]
+    good = theme.STATUS["good"]
+    card = (f"background: {t.surface}; border: 1px solid {t.border} !important; border-radius: 16px !important; "
+            f"box-shadow: {t.shadow};")
     st.markdown(
         f"""
         <style>
-        .block-container {{ padding-top: 2.2rem; padding-bottom: 3rem; max-width: 1480px; }}
-        h1.page-title {{ font-size: 1.65rem; font-weight: 700; letter-spacing: -0.01em; margin: 0 0 .15rem 0; padding: 0; color: {t.ink}; }}
-        p.page-intro {{ color: {t.ink2}; font-size: .95rem; margin: 0 0 .4rem 0; max-width: 980px; }}
-        .card-head {{ display: flex; align-items: baseline; gap: .55rem; margin-bottom: .1rem; }}
-        .card-head .qid {{ font-size: .72rem; font-weight: 600; color: {t.muted}; border: 1px solid {t.border};
-                           border-radius: 6px; padding: 1px 6px; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-        .card-head .card-title {{ font-size: 1.02rem; font-weight: 650; color: {t.ink}; line-height: 1.35; }}
-        .card-sub {{ color: {t.ink2}; font-size: .86rem; margin: 0 0 .35rem 0; }}
-        .section-title {{ font-size: 1.12rem; font-weight: 700; color: {t.ink}; margin: 1.1rem 0 .1rem 0; }}
-        .section-sub {{ color: {t.ink2}; font-size: .88rem; margin: 0 0 .5rem 0; }}
-        div[class*="st-key-card-"] {{ background: {t.surface}; }}
-        div[data-testid="stMetric"] {{ background: {t.surface}; }}
-        div[data-testid="stMetricLabel"] p {{ color: {t.ink2}; font-size: .84rem; }}
-        div[data-testid="stMetricValue"] {{ font-weight: 650; font-size: 1.55rem; }}
-        .pill {{ display: inline-block; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: 1px 9px;
-                 margin-right: 4px; border: 1px solid {t.border}; color: {t.ink2}; }}
-        .pill.official {{ color: #fff; background: {t.series[0]}; border-color: {t.series[0]}; }}
-        .prod-title {{ font-size: 1.25rem; font-weight: 700; color: {t.ink}; margin: .1rem 0 .2rem 0; line-height: 1.35; }}
+        /* ---- khung trang */
+        .block-container, [data-testid="stMainBlockContainer"] {{ padding-top: 2.4rem; padding-bottom: 3rem; max-width: 1480px; }}
+        header[data-testid="stHeader"] {{ background: {theme.rgba(t.plane, 0.85)};
+                                          backdrop-filter: blur(8px); -webkit-backdrop-filter: blur(8px); }}
+        .ms {{ font-family: "Material Symbols Rounded"; font-weight: normal; font-style: normal; line-height: 1;
+               letter-spacing: normal; text-transform: none; white-space: nowrap; direction: ltr;
+               font-feature-settings: "liga"; -webkit-font-feature-settings: "liga"; -webkit-font-smoothing: antialiased; }}
+
+        /* ---- tiêu đề trang */
+        .page-head {{ display: flex; gap: .9rem; align-items: flex-start; padding-bottom: 1rem; margin-bottom: .35rem;
+                      border-bottom: 1px solid {t.border}; }}
+        .page-icon {{ flex: 0 0 44px; height: 44px; border-radius: 12px; background: {t.accent_bg}; color: {primary};
+                      display: flex; align-items: center; justify-content: center; }}
+        .page-icon .ms {{ font-size: 26px; }}
+        h1.page-title {{ font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25;
+                         margin: 0 0 .2rem 0; padding: 0; color: {t.ink}; }}
+        p.page-intro {{ color: {t.ink2}; font-size: .95rem; line-height: 1.55; margin: 0; max-width: 980px; }}
+
+        /* ---- card biểu đồ + thanh bộ lọc */
+        div[class*="st-key-card-"], div.st-key-filterbar {{ {card} padding: 1.15rem 1.25rem 1rem 1.25rem;
+                                                            transition: box-shadow .18s ease; }}
+        div[class*="st-key-card-"]:hover {{ box-shadow: {t.shadow_hover}; }}
+        .card-head {{ display: flex; align-items: baseline; gap: .55rem; margin-bottom: .15rem; }}
+        .card-head .qid {{ font-size: .72rem; font-weight: 650; color: {t.accent_ink}; background: {t.accent_bg};
+                           border-radius: 999px; padding: 2px 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }}
+        .card-head .card-title {{ font-size: 1.04rem; font-weight: 650; color: {t.ink}; line-height: 1.4; letter-spacing: -0.01em; }}
+        .card-sub {{ color: {t.ink2}; font-size: .86rem; line-height: 1.5; margin: 0 0 .4rem 0; }}
+        .insight {{ display: flex; align-items: center; gap: .5rem; background: {t.accent_bg}; color: {t.accent_ink};
+                    border-radius: 10px; padding: .45rem .75rem; font-size: .86rem; font-weight: 550; margin: .2rem 0 .1rem 0; }}
+        .insight .ms {{ font-size: 18px; color: {primary}; }}
+
+        /* ---- section */
+        .section-title {{ display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 700;
+                          letter-spacing: -0.01em; color: {t.ink}; margin: 1.4rem 0 .15rem 0; }}
+        .section-title::before {{ content: ""; flex: 0 0 4px; height: 1.15em; border-radius: 2px; background: {primary}; }}
+        .section-sub {{ color: {t.ink2}; font-size: .88rem; margin: 0 0 .55rem calc(4px + .6rem); }}
+
+        /* ---- thẻ KPI */
+        div[data-testid="stMetric"] {{ {card} padding: .95rem 1rem .9rem 1rem; min-height: 116px; }}
+        div[data-testid="stMetric"] > div {{ padding: 0 !important; }}   /* bỏ lớp padding thứ hai của border=True */
+        [data-testid="stMetricLabel"] .stMarkdownEllipsis {{ white-space: normal !important; overflow: visible !important;
+                                                              height: auto !important; }}
+        [data-testid="stMetricLabel"] p {{ display: flex !important; align-items: center; white-space: normal !important;
+                                           line-height: 1.3; color: {t.ink2}; font-size: .85rem; font-weight: 500; }}
+        [data-testid="stMetricLabel"] span[role="img"] {{
+            display: inline-flex !important; align-items: center; justify-content: center; vertical-align: middle !important;
+            flex: 0 0 26px; width: 26px; height: 26px; border-radius: 50%; background: {t.accent_bg}; color: {primary};
+            font-size: 16px; margin-right: .5rem; }}
+        [data-testid="stMetricValue"] {{ font-weight: 700; font-size: 1.5rem; letter-spacing: -0.02em;
+                                         font-variant-numeric: tabular-nums; color: {t.ink}; margin-top: .2rem; }}
+        div[class*="st-key-kpi-critical"] div[data-testid="stMetric"] {{ border-left: 4px solid {theme.STATUS["critical"]} !important; }}
+        div[class*="st-key-kpi-serious"] div[data-testid="stMetric"] {{ border-left: 4px solid {theme.STATUS["serious"]} !important; }}
+        div[class*="st-key-kpi-warning"] div[data-testid="stMetric"] {{ border-left: 4px solid {theme.STATUS["warning"]} !important; }}
+
+        /* ---- expander "Xem bảng dữ liệu": nhẹ, không khung */
+        [data-testid="stMain"] [data-testid="stExpander"] details {{ border: none; border-top: 1px solid {t.border};
+                                                                    border-radius: 0; background: transparent; }}
+        [data-testid="stMain"] [data-testid="stExpander"] summary {{ padding-left: .1rem; }}
+        [data-testid="stMain"] [data-testid="stExpander"] summary p {{ color: {t.muted}; font-size: .85rem; }}
+        [data-testid="stMain"] [data-testid="stExpander"] summary:hover p {{ color: {primary}; }}
+
+        /* ---- tab, sidebar */
+        [data-baseweb="tab-list"] button[aria-selected="true"] p {{ color: {primary}; font-weight: 650; }}
+        [data-testid="stSidebarNav"] a[aria-current="page"], a[data-testid="stSidebarNavLink"][aria-current="page"] {{
+            background: {t.accent_bg} !important; }}
+        [data-testid="stSidebarNav"] a[aria-current="page"] span,
+        a[data-testid="stSidebarNavLink"][aria-current="page"] span {{ color: {primary} !important; font-weight: 650; }}
+        .side-card {{ border: 1px solid {t.border}; border-radius: 12px; background: {t.subtle}; padding: .7rem .85rem;
+                      font-size: .82rem; line-height: 1.65; color: {t.ink2}; }}
+        .side-card b {{ color: {t.ink}; font-weight: 600; }}
+        .side-card .dot {{ display: inline-block; width: 8px; height: 8px; border-radius: 50%; background: {good};
+                           box-shadow: 0 0 0 3px {theme.rgba(good, 0.18)}; margin-right: .5rem; vertical-align: middle; }}
+        .side-brand {{ font-weight: 700; font-size: .98rem; color: {t.ink}; letter-spacing: -0.01em; }}
+
+        /* ---- trang sản phẩm */
+        .pill {{ display: inline-block; font-size: .75rem; font-weight: 600; border-radius: 999px; padding: 2px 10px;
+                 margin-right: 5px; background: {t.accent_bg}; color: {t.accent_ink}; }}
+        .pill.official {{ color: #fff; background: {primary}; }}
+        .prod-title {{ font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; color: {t.ink}; margin: .15rem 0 .25rem 0; line-height: 1.4; }}
         .prod-meta {{ color: {t.ink2}; font-size: .9rem; margin-bottom: .2rem; }}
         .note {{ color: {t.muted}; font-size: .8rem; }}
         </style>
         """,
         unsafe_allow_html=True,
     )
+
+
+# Streamlit 1.67 lưu theme người xem chọn ở localStorage["stActiveTheme-<đường dẫn lúc tải trang>-v2"]
+# ("Light" | "Dark" | "System"); khi chưa chọn thì tự ghi "System" (= theo hệ điều hành). Script dưới đổi mặc định
+# thành "Light" (hoặc lựa chọn người xem đã chọn ở trang khác, nhớ trong ecomThemePref) rồi tải lại trang đúng một
+# lần nếu theme đang hiện bị sai.
+_DEFAULT_LIGHT_JS = """
+<script>
+(() => {
+  if (window.__ecomTheme) return;
+  window.__ecomTheme = true;
+  try {
+    const ls = window.localStorage, ss = window.sessionStorage;
+    const PREF = "ecomThemePref";
+    const isThemeKey = (k) => typeof k === "string" && k.startsWith("stActiveTheme-") && k.endsWith("-v2");
+    const orig = Storage.prototype.setItem;
+    Storage.prototype.setItem = function (k, v) {
+      try { if (this === ls && isThemeKey(k)) orig.call(ls, PREF, v); } catch (e) {}
+      return orig.apply(this, arguments);
+    };
+    const key = "stActiveTheme-" + window.location.pathname + "-v2";
+    const cur = ls.getItem(key), pref = ls.getItem(PREF);
+    // Streamlit tự ghi "System" khi tải trang lần đầu: chỉ coi là lựa chọn của người xem nếu chính họ đã chọn
+    // (khi đó ecomThemePref cũng là "System").
+    if (cur !== null && (cur !== JSON.stringify("System") || pref === JSON.stringify("System"))) return;
+    const want = pref || JSON.stringify("Light");
+    if (cur === want) return;
+    orig.call(ls, key, want);
+    const mode = JSON.parse(want);
+    const osDark = window.matchMedia("(prefers-color-scheme: dark)").matches;
+    const wrong = (mode === "Light" && osDark) || (mode === "Dark" && !osDark);
+    const flag = "ecomThemeReloaded:" + key;
+    if (wrong && !ss.getItem(flag)) { ss.setItem(flag, "1"); window.location.reload(); }
+  } catch (e) {}
+})();
+</script>
+"""
+
+
+def default_light_theme() -> None:
+    """Mặc định giao diện sáng; người xem vẫn đổi được trong menu ⋮ > Settings. Gọi một lần, cuối sidebar."""
+    st.html(_DEFAULT_LIGHT_JS, unsafe_allow_javascript=True)
 
 
 # ---------------------------------------------------------------------------------------------------
@@ -130,10 +241,18 @@ def page_header(dashboard_no: int, title: str) -> None:
     intro = d.intro if d else ""
     if "Câu hỏi:" in intro:
         intro = "Câu hỏi: " + intro.split("Câu hỏi:", 1)[1].strip()
+    icon = PAGE_ICONS.get(dashboard_no, "monitoring")
     st.markdown(
-        f"<h1 class='page-title'>{html.escape(title)}</h1><p class='page-intro'>{html.escape(intro)}</p>",
+        f"<div class='page-head'><div class='page-icon'><span class='ms'>{icon}</span></div><div>"
+        f"<h1 class='page-title'>{html.escape(title)}</h1><p class='page-intro'>{html.escape(intro)}</p></div></div>",
         unsafe_allow_html=True,
     )
+
+
+def insight(text: str) -> None:
+    """Một dòng nêu ý chính của biểu đồ (nền xanh nhạt, icon bóng đèn), đặt ngay trên biểu đồ."""
+    st.markdown(f"<div class='insight'><span class='ms'>lightbulb</span><span>{html.escape(text)}</span></div>",
+                unsafe_allow_html=True)
 
 
 def section(title: str, sub: str | None = None) -> None:
@@ -215,12 +334,20 @@ def data_expander(qid: str, df: pd.DataFrame) -> None:
 # Thẻ KPI
 # ---------------------------------------------------------------------------------------------------
 def kpi(col, label: str, value: str, delta: str | None = None, *, help: str | None = None,
-        delta_color: str = "normal", delta_desc: str | None = None) -> None:
-    """Thẻ KPI. delta_color="off" -> delta chỉ là chú thích (xám, không mũi tên) ; "red" -> cảnh báo (đỏ, không mũi tên)."""
+        delta_color: str = "normal", delta_desc: str | None = None, icon: str | None = None,
+        accent: str | None = None) -> None:
+    """Thẻ KPI. delta_color="off" -> delta chỉ là chú thích (xám, không mũi tên) ; "red" -> cảnh báo (đỏ, không mũi tên).
+
+    icon: tên Material Symbol (vd. "payments"), hiện trong ô tròn xanh nhạt trước nhãn.
+    accent: "critical" | "serious" | "warning" -> viền trái màu status (thẻ đếm mức rủi ro).
+    """
     arrow = "auto" if delta_color in ("normal", "inverse") else "off"
+    text = f":material/{icon}: {label}" if icon else label
     with col:
-        st.metric(label, value, delta=delta, help=help, delta_color=delta_color, delta_arrow=arrow,
-                  delta_description=delta_desc if delta else None, border=True)
+        box = st.container(key=f"kpi-{accent}-{abs(hash(label)) % 10**8}") if accent else contextlib.nullcontext()
+        with box:
+            st.metric(text, value, delta=delta, help=help, delta_color=delta_color, delta_arrow=arrow,
+                      delta_description=delta_desc if delta else None, border=True)
 
 
 def growth_delta(pct: Any) -> str | None:

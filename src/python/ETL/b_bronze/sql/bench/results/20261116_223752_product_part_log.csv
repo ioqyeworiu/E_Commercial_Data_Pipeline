@@ -1,0 +1,3 @@
+"event_type","n","rows","sec","max_mem","bytes"
+"NewPart",32,10000000,27.3,"0.00 B","1.04 GiB"
+"MergeParts",5,16620756,79.8,"80.85 MiB","1.25 GiB"

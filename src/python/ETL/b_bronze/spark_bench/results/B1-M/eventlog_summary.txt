@@ -1,0 +1,4 @@
+== B1-M: {"label": "B1-M", "app_id": "app-20261117035659-0001", "start_ms": 1794887816793, "end_ms": 1794890062865, "app_dur_s": 2246.1, "spill_mem_mib": 0, "spill_disk_mib": 0}
+  stage {'stage': 0, 'tasks': 1, 'dur_s': 2209.6, 'failure': '', 'task_run_s': 2206.2, 'task_cpu_s': 1382.8, 'gc_s': 97.9, 'spill_mem_mib': 0, 'spill_disk_mib': 0, 'peak_exec_mem_task_mib': 0, 'shuffle_write_mib': 0, 'shuffle_read_mib': 0, 'records_read': 10000000, 'records_written': 10000000, 'tasks_by_executor': '0:1'} save
+  exec  {'executor': '0', 'host': 'spark-worker-1', 'tasks': 1, 'run_s': 2206.2, 'cpu_s': 1382.8, 'peak_jvm_heap_mib': 159, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 394}
+  exec  {'executor': 'driver', 'host': '?', 'tasks': 0, 'run_s': 0.0, 'cpu_s': 0.0, 'peak_jvm_heap_mib': 127, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 509}

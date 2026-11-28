@@ -1,0 +1,3 @@
+"name","n_runs","sec_min","sec_median","sec_max","cpu_s_median","peak_mem","spill","read_rows","written_rows","error_code"
+"p_loader_mt",3,127.5,133.6,145.62,151.49,"1.02 GiB","0.00 B",30150000,10049878,0
+"udf_install",1,0.17,0.17,0.17,0.03,"0.00 B","0.00 B",0,0,0

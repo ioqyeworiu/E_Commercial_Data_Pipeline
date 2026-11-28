@@ -62,7 +62,7 @@ def two_cols(left: str, right: str, *, height: int = 420, widths: tuple[float, f
 
 
 def mark_sale_days(f: go.Figure, dates: Iterable, *, rows: Sequence[int] | None = None, label: bool = True) -> None:
-    """Tô nhẹ cột ngày sale (vrect) + nhãn tên sự kiện ở panel trên cùng."""
+    """Tô nhẹ cột ngày sale (vrect, màu `sale` dùng chung mọi trang) + nhãn tên sự kiện ở panel trên cùng."""
     t = theme.tokens()
     sale = sale_dates()
     present = {pd.Timestamp(d).date() for d in dates}
@@ -74,7 +74,7 @@ def mark_sale_days(f: go.Figure, dates: Iterable, *, rows: Sequence[int] | None 
         targets = rows or [None]
         for i, r in enumerate(targets):
             kw = dict(row=r, col=1) if r else {}
-            f.add_vrect(x0=x0, x1=x1, fillcolor=theme.STATUS["warning"], opacity=0.14, line_width=0, layer="below", **kw)
+            f.add_vrect(x0=x0, x1=x1, fillcolor=t.sale, opacity=0.13, line_width=0, layer="below", **kw)
         if label:
             f.add_annotation(x=pd.Timestamp(d), y=1.0, yref="paper", yanchor="bottom", text=f"Sale {name}",
                              showarrow=False, font=dict(size=11, color=t.ink2))
@@ -125,7 +125,7 @@ def ref_line(f: go.Figure, *, x=None, y=None, text: str = "", row: int | None = 
     """Đường tham chiếu mảnh, liền nét (ngưỡng, mức trung bình)."""
     t = theme.tokens()
     kw = dict(line=dict(color=t.muted, width=1), annotation_text=text, annotation_position=position,
-              annotation_font=dict(size=11, color=t.ink2))
+              annotation_font=dict(size=11, color=t.ink2), layer="below")   # nằm dưới cột và nhãn số
     if row:
         kw.update(row=row, col=col or 1)
     if x is not None:

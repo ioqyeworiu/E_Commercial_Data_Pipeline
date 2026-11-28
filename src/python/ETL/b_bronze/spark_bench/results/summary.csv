@@ -1,0 +1,8 @@
+label,exit_code,duration_s,stages,spill_mem_mib,spill_disk_mib,ch_select_s,ch_select_peak_mem,ch_select_spill,ch_insert_n,ch_insert_s,ch_insert_cpu_s,new_parts,merges,merge_s,rows,hash_ok,peak_win_free_mb,peak_mem_clickhouse_mb,peak_mem_master_mb,peak_mem_worker1_mb,peak_local_worker1_mb,peak_vhdx_mb,peak_samples,peak_vhdx_delta_mb,peak_mem_worker2_mb,peak_local_worker2_mb
+A-M,0,2560,"s0: 1 task, 1040.6 s, spill 8640/3240 MiB | s2: 67 task, 1492.9 s, spill 0/0 MiB",8640,3240,838.5,133.93 MiB,174.00 B,10035,750.5,172.8,10035,1964,1299.1,10000000,True,912,671,914,2186,6396,18654,130,64,,
+B1-M,0,2253,"s0: 1 task, 2209.6 s, spill 0/0 MiB",0,0,2192.2,542.14 MiB,174.00 B,10000,679,138.8,10000,2082,1082,10000000,True,1900,831,927,556,147,18654,68,0,,
+B2-M,0,2230,"s0: 1 task, 2168.4 s, spill 0/0 MiB",0,0,2158.3,1.53 GiB,2.43 GiB,10000,635.5,134.9,10000,2097,1024.5,10000000,True,1890,1920,928,555,147,18718,68,64,,
+A-P,143,1903,"s0: 1 task, 968.9 s, spill 8832/3316 MiB | s2: 67 task, 910.9 s, spill 0/0 MiB",8832,3316,775.2,133.37 MiB,174.00 B,8941,925.1,206,8941,1672,1406.2,8910846,False,633,716,862,924,147,18718,54,0,1405,6832
+C-P,0,1640,"s0: 2 task, 1596.3 s, spill 0/0 MiB",0,0,1570.3,543.33 MiB,174.00 B,10000,955,182.9,10000,1942,1390.6,10000000,True,1167,1256,877,554,147,18718,49,0,592,147
+B1-P,143,246,"s0: 1 task, 200.6 s, spill 0/0 MiB",0,0,197.9,541.65 MiB,174.00 B,773,60,11.1,773,145,79.7,773000,False,1360,819,870,555,147,18718,9,0,376,147
+B1-500m,143,1171,"s0: 1 task, 1132.6 s, spill 0/0 MiB",0,0,1128.1,542.43 MiB,174.00 B,4998,336.3,69.4,4998,1030,556.6,4998000,False,602,820,894,526,147,18718,37,0,,

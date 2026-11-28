@@ -1,0 +1,9 @@
+<!-- ch3.xml - macros của clickhouse-3 (worker slot=3). Giải thích: xem ch1.xml -->
+<clickhouse>
+    <macros>
+        <cluster>warehouse_cluster</cluster>
+        <shard>1</shard>
+        <replica>replica_3</replica>
+    </macros>
+    <interserver_http_host>clickhouse-3</interserver_http_host>
+</clickhouse>

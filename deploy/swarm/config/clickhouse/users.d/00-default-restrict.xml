@@ -1,0 +1,17 @@
+<!--
+  00-default-restrict.xml - user "default" (không mật khẩu) chỉ được dùng từ chính container (localhost).
+  Mọi client (Spark JDBC, dashboard, DBeaver) phải dùng user admin lấy từ Swarm secret.
+  Healthcheck dùng /ping nên không cần default.
+  Nếu ClickHouse không khởi động được vì file này (entrypoint của image đổi cách tạo user), xoá
+  config clickhouse_default_restrict ở deploy-compose.yml (ghi trong docs/swarm/SWARM_DEPLOY.md, mục troubleshooting).
+-->
+<clickhouse>
+    <users>
+        <default>
+            <networks replace="replace">
+                <ip>127.0.0.1</ip>
+                <ip>::1</ip>
+            </networks>
+        </default>
+    </users>
+</clickhouse>

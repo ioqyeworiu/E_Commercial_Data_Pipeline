@@ -1,0 +1,15 @@
+# Compose riêng, tách khỏi docker-compose.yml ở gốc repo: bật / tắt dashboard này không ảnh hưởng pipeline.
+name: tech-dashboard
+
+services:
+  tech_dashboard:
+    build:
+      context: .
+      dockerfile: dashboard.dockerfile
+    image: ecom-tech-dashboard:latest
+    container_name: streamlit_tech_dashboard
+    restart: unless-stopped
+    ports:
+      - "8502:8502"
+    cpus: 1
+    mem_limit: 512m

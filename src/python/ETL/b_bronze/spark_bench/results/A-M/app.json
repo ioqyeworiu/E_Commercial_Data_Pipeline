@@ -1,0 +1,9 @@
+{
+  "label": "A-M",
+  "app_id": "app-20261117031239-0000",
+  "start_ms": 1794885157471,
+  "end_ms": 1794887711150,
+  "app_dur_s": 2553.7,
+  "spill_mem_mib": 8640,
+  "spill_disk_mib": 3240
+}

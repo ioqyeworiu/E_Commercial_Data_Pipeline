@@ -11,7 +11,8 @@ flt = filters.filter_bar(dates=False, category=True,
                          note="Trang này không lọc theo ngày: ngày viết review chỉ là ước tính (\"4 năm trước\") và trải từ "
                               "2019, nên trục thời gian là tháng. Tỉ lệ tính trên review có sao.")
 t = theme.tokens()
-NEG = t.red_seq[2]
+NEG = theme.neg(t)
+STAR = "#c98500" if t.mode == "light" else "#eda100"   # vàng sao: đậm hơn slot 4 để đường 2px đủ tương phản trên nền trắng
 cat = flt["category_l1"]
 
 # ---- [5.1] KPI
@@ -19,15 +20,15 @@ with card("5.1", flt, border=False) as df:
     if df is not None:
         r = df.iloc[0]
         c = st.columns(4)
-        kpi(c[0], "Số review", fmt_count(r.reviews))
-        kpi(c[1], "Sao trung bình", f"{fmt_num(r.avg_star, 2)} ★")
-        kpi(c[2], "% tích cực (4–5 sao)", fmt_pct(r.positive_pct))
-        kpi(c[3], "% tiêu cực (1–2 sao)", fmt_pct(r.negative_pct))
+        kpi(c[0], "Số review", fmt_count(r.reviews), icon="reviews")
+        kpi(c[1], "Sao trung bình", f"{fmt_num(r.avg_star, 2)} ★", icon="star")
+        kpi(c[2], "% tích cực (4–5 sao)", fmt_pct(r.positive_pct), icon="thumb_up")
+        kpi(c[3], "% tiêu cực (1–2 sao)", fmt_pct(r.negative_pct), icon="thumb_down")
         c = st.columns(4)
-        kpi(c[0], "Net sentiment", fmt_num(r.net_sentiment, 1), help="% 5 sao − % 1–3 sao, thang −100 … 100")
-        kpi(c[1], "% review có ảnh", fmt_pct(r.with_image_pct))
-        kpi(c[2], "% review có bình luận", fmt_pct(r.with_comment_pct))
-        kpi(c[3], "Số từ TB / bình luận", fmt_num(r.avg_words_per_comment, 1))
+        kpi(c[0], "Net sentiment", fmt_num(r.net_sentiment, 1), icon="sentiment_satisfied", help="% 5 sao − % 1–3 sao, thang −100 … 100")
+        kpi(c[1], "% review có ảnh", fmt_pct(r.with_image_pct), icon="photo_camera")
+        kpi(c[2], "% review có bình luận", fmt_pct(r.with_comment_pct), icon="chat")
+        kpi(c[3], "Số từ TB / bình luận", fmt_num(r.avg_words_per_comment, 1), icon="notes")
 
 # ---- [5.2] phân bố sao | [5.5] thâm niên
 left, right = st.columns(2)
@@ -69,7 +70,7 @@ with right:
             st.caption(f"Trục sao TB bắt đầu từ {fmt_num(lo, 1)} để thấy rõ chênh lệch nhỏ.")
 
 # ---- [5.3] theo tháng
-with card("5.3", flt, subtitle="Theo tháng viết review (ước tính). Panel dưới: sao TB. "
+with card("5.3", flt, subtitle="Theo tháng viết review (ước tính). Panel dưới: sao TB (màu vàng sao). "
                                    "Rê chuột vào cột để xem % review có ảnh và % tiêu cực.") as df:
     if df is not None:
         x = pd.to_datetime(df.review_month)
@@ -78,7 +79,7 @@ with card("5.3", flt, subtitle="Theo tháng viết review (ước tính). Panel 
                   customdata=df[["with_image_pct", "negative_pct"]],
                   hovertemplate="%{x|%m/%Y}<br>Số review: %{y:,.0f}<br>% có ảnh: %{customdata[0]:,.1f}%"
                                 "<br>% tiêu cực: %{customdata[1]:,.1f}%<extra></extra>")
-        f.add_scatter(x=x, y=df.avg_star, name="Sao TB", mode="lines", line=dict(color=t.series[1]), row=2, col=1,
+        f.add_scatter(x=x, y=df.avg_star, name="Sao TB", mode="lines", line=dict(color=STAR, width=2.5), row=2, col=1,
                       showlegend=False, hovertemplate="%{x|%m/%Y}<br>Sao TB: %{y:,.2f}<extra></extra>")
         f.update_xaxes(tickformat="%m/%Y", hoverformat="%m/%Y")
         C.show(f, "c53")
@@ -87,18 +88,20 @@ with card("5.3", flt, subtitle="Theo tháng viết review (ước tính). Panel 
 left, right = st.columns(2)
 with left:
     with card("5.4", flt, subtitle=("Danh mục cấp 2 của " + cat if cat else "Danh mục cấp 1") +
-                                   " xếp theo % review tiêu cực (chỉ nhóm ≥ 100 review có sao). "
+                                   " xếp theo % review tiêu cực (chỉ nhóm ≥ 100 review có sao). Đỏ đậm = vượt ngưỡng 15%. "
                                    + ("" if cat else "Bấm vào một thanh để drill-down.")) as df:
         if df is not None:
             d = df.sort_values("negative_pct", ascending=False)
-            f = C.bar_h(d, "category", "negative_pct", color=NEG,
+            f = C.bar_h(d, "category", "negative_pct",
+                        color=[t.red_seq[3] if v >= 15 else t.red_seq[0] for v in d.negative_pct],
                         text=[f"{fmt_pct(n)} · {fmt_num(s, 2)} ★" for n, s in zip(d.negative_pct, d.avg_star)],
                         customdata=d[["rated_reviews", "avg_star", "positive_pct", "with_image_pct"]],
                         hover="<b>%{y}</b><br>% tiêu cực: %{x:,.1f}%<br>Sao TB: %{customdata[1]:,.2f}"
                               "<br>% tích cực: %{customdata[2]:,.1f}%<br>Review có sao: %{customdata[0]:,.0f}<extra></extra>",
                         x_title="% review 1–2 sao")
             f.update_xaxes(ticksuffix="%")
-            C.pad_x(f, d.negative_pct, pad=0.4)
+            C.pad_x(f, list(d.negative_pct) + [15], pad=0.4)
+            C.ref_line(f, x=15, text="ngưỡng 15%", position="top")
             if cat:
                 C.show(f, "c54")
                 st.button(f"← Về tất cả danh mục (đang xem: {cat})", on_click=filters.clear_category, type="tertiary")

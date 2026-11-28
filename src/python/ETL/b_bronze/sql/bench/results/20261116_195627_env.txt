@@ -1,0 +1,7 @@
+run_id=20261116_195627
+clickhouse=26.7.35.11
+max_threads=2
+cgroup_memory=3.00 GiB
+container_limits=cpus=2000000000 mem=3221225472
+raw_product_snapshot=10050000 rows, 89 parts
+raw_user_review=525000 rows

@@ -1,0 +1,13 @@
+query_kind	queries	failed	total_s	max_s	cpu_s	peak_mem	spill_compressed	read_rows	written_rows
+Insert	10035	0	750.5	2.2	172.8	9.17 MiB	0.00 B	10000000	10000000
+Select	79	0	838.6	838.5	43.9	133.93 MiB	174.00 B	10050074	0
+dur_s	peak_mem	spill_compressed	read_rows	result_rows	query_head	query_tail
+838.5	133.93 MiB	0.00 B	10050000	10050000	SELECT "idempotency_key","url_id","title","brand","price","discount","sell_price","sold","product_rate","product_rate_cnt","category_tree","brand_origin","made_	rate","seller_rate_cnt","additional_info","observed_at" FROM raw_product_snapshot
+0	8.64 MiB	87.00 B	1	1	SELECT version() as server_version	SELECT version() as server_version
+0	7.64 MiB	0.00 B	0	0	SELECT * FROM bronze_product_snapshot__sparkbench WHERE 1=0	_sparkbench WHERE 1=0
+0	8.64 MiB	87.00 B	1	1	SELECT version() as server_version	SELECT version() as server_version
+event_type	events	rows	total_s
+NewPart	10035	10000000	659.4
+MergeParts	1964	55063861	1299.1
+RemovePart	8310	33154239	0
+MergePartsStart	1969	0	0

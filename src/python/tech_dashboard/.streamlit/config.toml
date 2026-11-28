@@ -1,0 +1,48 @@
+# Theme theo src/python/dashboard/.streamlit/config.toml: trắng dịu (mặc định) + bộ màu tối.
+[server]
+headless = true
+maxUploadSize = 1
+
+[browser]
+gatherUsageStats = false
+
+[client]
+toolbarMode = "viewer"
+
+[theme]
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
+showWidgetBorder = true
+showSidebarBorder = true
+metricValueFontWeight = 700
+
+[theme.light]
+primaryColor = "#2a78d6"
+backgroundColor = "#f9fafb"
+secondaryBackgroundColor = "#f3f4f6"
+textColor = "#1f2937"
+linkColor = "#1c5cab"
+borderColor = "#e5e7eb"
+dataframeBorderColor = "#eef0f3"
+dataframeHeaderBackgroundColor = "#f8fafc"
+dataframeHeaderTextColor = "#4b5563"
+
+[theme.light.sidebar]
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f4f6"
+
+[theme.dark]
+primaryColor = "#3987e5"
+backgroundColor = "#0d0d0d"
+secondaryBackgroundColor = "#262624"
+textColor = "#f0efec"
+linkColor = "#86b6ef"
+borderColor = "#33332f"
+dataframeBorderColor = "#2c2c2a"
+dataframeHeaderBackgroundColor = "#222220"
+
+[theme.dark.sidebar]
+backgroundColor = "#151514"
+secondaryBackgroundColor = "#262624"

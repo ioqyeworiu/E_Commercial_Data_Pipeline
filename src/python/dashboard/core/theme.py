@@ -16,7 +16,9 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-FONT_FAMILY = 'system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
+# Inter (font giao diện hiện đại, đủ dấu tiếng Việt) được nạp từ Google Fonts qua .streamlit/config.toml ;
+# không có mạng thì trình duyệt dùng font hệ thống phía sau.
+FONT_FAMILY = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 
 
 @dataclass(frozen=True)
@@ -31,7 +33,13 @@ class Tokens:
     axis: str           # baseline / trục
     border: str         # viền hairline
     good_text: str      # chữ "tăng tốt"
-    neutral: str        # điểm giữa diverging / nhóm "khác"
+    neutral: str        # bối cảnh (phần không được nhấn), điểm giữa diverging, nhóm "khác"
+    sale: str           # ngày sale / sự kiện khuyến mãi (luôn cùng một màu trên mọi trang)
+    accent_bg: str      # nền chip / ô icon / mục đang chọn
+    accent_ink: str     # chữ trên accent_bg
+    subtle: str         # nền rất nhạt: hover, header bảng
+    shadow: str         # bóng card (CSS box-shadow)
+    shadow_hover: str
     series: tuple[str, ...]
     seq: tuple[str, ...]        # ordinal ramp xanh, ít -> nhiều (bước gần nền nhất vẫn >= 2:1)
     red_seq: tuple[str, ...]    # nhánh đỏ của diverging, yếu -> mạnh
@@ -41,18 +49,26 @@ class Tokens:
 _BLUE_LIGHT = ("#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281", "#0d366b")
 _BLUE_DARK = ("#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab")
 
+# Light: trắng hiện đại nhưng dịu mắt. Nền trang trắng ngà trung tính #f9fafb (bớt chói hơn #ffffff trên diện
+# rộng), card trắng ; chữ xám rất đậm #1f2937 (14,7:1) thay cho đen tuyền ; lưới / viền xám lạnh rất nhạt.
 LIGHT = Tokens(
     mode="light",
-    surface="#fcfcfb",
-    plane="#f4f4f1",
-    ink="#0b0b0b",
-    ink2="#52514e",
-    muted="#898781",
-    grid="#e1e0d9",
-    axis="#c3c2b7",
-    border="rgba(11,11,11,0.10)",
+    surface="#ffffff",
+    plane="#f9fafb",
+    ink="#1f2937",
+    ink2="#4b5563",
+    muted="#6b7280",
+    grid="#eef0f3",
+    axis="#d1d5db",
+    border="#e5e7eb",
     good_text="#006300",
-    neutral="#b9b7ae",
+    neutral="#bcc5d1",
+    sale="#eda100",
+    accent_bg="#eef4fe",
+    accent_ink="#1c5cab",
+    subtle="#f8fafc",
+    shadow="0 1px 2px rgba(16,24,40,0.04), 0 1px 3px rgba(16,24,40,0.06)",
+    shadow_hover="0 2px 4px rgba(16,24,40,0.05), 0 6px 16px rgba(16,24,40,0.08)",
     series=("#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"),
     seq=_BLUE_LIGHT,
     red_seq=("#f2a7a6", "#e87170", "#e34948", "#c23434", "#9e2626"),
@@ -70,6 +86,12 @@ DARK = Tokens(
     border="rgba(255,255,255,0.10)",
     good_text="#0ca30c",
     neutral="#5f5e59",
+    sale="#c98500",
+    accent_bg="#1c2b40",
+    accent_ink="#86b6ef",
+    subtle="#222220",
+    shadow="none",
+    shadow_hover="none",
     series=("#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"),
     seq=_BLUE_DARK[::-1],   # trên nền tối: "nhiều" = sáng hơn (bước tối nhất = 550, không tối hơn 600)
     red_seq=("#7a2222", "#a83030", "#d04545", "#e66767", "#f09a9a"),
@@ -93,7 +115,43 @@ def verdict_colors(t: Tokens) -> dict[str, str]:
         "giảm danh nghĩa": STATUS["warning"],
         "giảm giá ảo": STATUS["critical"],
         "không giảm": t.neutral,
-        "không đủ dữ liệu": t.grid if t.mode == "light" else t.axis,
+        "không đủ dữ liệu": t.border if t.mode == "light" else t.axis,
+    }
+
+
+# ---------------------------------------------------------------------------------------------------
+# Màu theo ý nghĩa (bảng "ý nghĩa màu" trong README, mục Quy ước trình bày):
+#   xanh slot 1 = đối tượng được nhấn / chiều tăng-tốt ; xám neutral = bối cảnh ; sale = ngày sale ;
+#   đỏ = chiều giảm-xấu ; status = kết luận tốt / cần lưu ý / nghiêm trọng (luôn kèm nhãn).
+# ---------------------------------------------------------------------------------------------------
+def neg(t: Tokens | None = None) -> str:
+    """Đỏ của chiều "xấu" (tăng giá, tăng trưởng âm, review tiêu cực)."""
+    return (t or tokens()).red_seq[2]
+
+
+def emphasis(names, focus, t: Tokens | None = None, color: str | None = None) -> list[str]:
+    """Nhấn một vài phần tử (màu nhấn), phần còn lại là bối cảnh (xám). Thứ tự theo `names`."""
+    t = t or tokens()
+    focus = set(focus)
+    hi = color or t.series[0]
+    return [hi if n in focus else t.neutral for n in names]
+
+
+def rgba(hex_color: str, alpha: float) -> str:
+    """'#rrggbb' -> 'rgba(r,g,b,a)' (tô nền nhạt cùng sắc với một màu đã có)."""
+    h = hex_color.lstrip("#")
+    r, g, b = (int(h[i:i + 2], 16) for i in (0, 2, 4))
+    return f"rgba({r},{g},{b},{alpha})"
+
+
+# Nhóm của ma trận brand [2.5] (giá trị cột quadrant trong SQL, chữ thường) -> màu theo ý nghĩa
+def quadrant_colors(t: Tokens | None = None) -> dict[str, str]:
+    t = t or tokens()
+    return {
+        "ngôi sao": STATUS["good"],
+        "tăng nhưng rating thấp": STATUS["warning"],
+        "rating tốt nhưng chững lại": t.series[0],
+        "cần chú ý": STATUS["critical"],
     }
 
 
@@ -161,7 +219,7 @@ def _template(t: Tokens) -> go.layout.Template:
             orientation="h", yanchor="bottom", y=1.02, xanchor="left", x=0,
             font=dict(color=t.ink2, size=12), bgcolor="rgba(0,0,0,0)", title=dict(text=""),
         ),
-        hoverlabel=dict(bgcolor=t.surface, bordercolor=t.axis, font=dict(color=t.ink, family=FONT_FAMILY, size=13)),
+        hoverlabel=dict(bgcolor=t.surface, bordercolor=t.border, font=dict(color=t.ink, family=FONT_FAMILY, size=13)),
         bargap=0.28,
         bargroupgap=0.08,
         barcornerradius=4,

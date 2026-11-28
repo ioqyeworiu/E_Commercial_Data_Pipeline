@@ -1,0 +1,33 @@
+<!--
+  13-logging.xml - log + tiết kiệm đĩa (kế thừa docker_mount/clickhouse/config.d/zz-low-disk.xml của stack dev,
+  lý do từng mục: docs/DISK_USAGE_REPORT.md).
+  Log file ghi ra /var/log/clickhouse-server (bind mount ${DATA_ROOT}/clickhouse/logs trên host)
+  và đồng thời ra console (docker logs, json-file có xoay vòng).
+  Mount: /etc/clickhouse-server/config.d/13-logging.xml
+-->
+<clickhouse>
+    <logger>
+        <level>warning</level>
+        <log>/var/log/clickhouse-server/clickhouse-server.log</log>
+        <errorlog>/var/log/clickhouse-server/clickhouse-server.err.log</errorlog>
+        <size>100M</size>
+        <count>3</count>
+        <console>1</console>
+    </logger>
+
+    <trace_log remove="1"/>
+    <text_log remove="1"/>
+    <metric_log remove="1"/>
+    <asynchronous_metric_log remove="1"/>
+    <query_metric_log remove="1"/>
+
+    <query_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </query_log>
+    <part_log>
+        <ttl>event_date + INTERVAL 7 DAY DELETE</ttl>
+    </part_log>
+
+    <!-- Trần dung lượng file tạm (spill) của cả server: 10 GB -->
+    <max_temporary_data_on_disk_size>10000000000</max_temporary_data_on_disk_size>
+</clickhouse>

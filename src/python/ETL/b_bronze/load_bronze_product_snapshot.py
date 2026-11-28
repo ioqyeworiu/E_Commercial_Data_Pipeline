@@ -24,16 +24,16 @@ _RAW_COLS = [
     "description", "seller", "seller_rate", "seller_rate_cnt", "additional_info",
 ]
 _DUP_HASHES = f"""
-    SELECT h FROM (SELECT cityHash64(idempotency_key) AS h FROM {CLICKHOUSE_RAW_TABLE})
+    SELECT h FROM (SELECT idempotency_key AS h FROM {CLICKHOUSE_RAW_TABLE})
     GROUP BY h HAVING count() > 1"""
 RAW_DEDUP_QUERY = f"""
 SELECT idempotency_key, {", ".join(_RAW_COLS)}
 FROM {CLICKHOUSE_RAW_TABLE}
-WHERE cityHash64(idempotency_key) NOT IN ({_DUP_HASHES})
+WHERE idempotency_key NOT IN ({_DUP_HASHES})
 UNION ALL
 SELECT idempotency_key, {", ".join(f"any({c})" for c in _RAW_COLS)}
 FROM {CLICKHOUSE_RAW_TABLE}
-WHERE cityHash64(idempotency_key) IN ({_DUP_HASHES})
+WHERE idempotency_key IN ({_DUP_HASHES})
 GROUP BY idempotency_key
 """
 
@@ -48,6 +48,16 @@ raw_product_snapshot_df = (
     .option("password", CLICKHOUSE_PASSWORD)
     .load()
 )
+
+#đoạn này benchmark thử đọc bảng thành 2 partition, mỗi partition đọc 1 nửa bảng
+# raw_product_snapshot_df = spark.read.jdbc(
+#     url=CLICKHOUSE_URL,
+#     table=f"({RAW_DEDUP_QUERY}) AS raw_dedup",   # query bọc thành subquery
+#     predicates=["cityHash64(url_id) % 2 = 0",
+#                 "cityHash64(url_id) % 2 = 1"],    # mỗi predicate = 1 partition = 1 task
+#     properties={"driver": "com.clickhouse.jdbc.ClickHouseDriver",
+#                 "user": CLICKHOUSE_USER, "password": CLICKHOUSE_PASSWORD},
+# )
 
 bronze_product_snapshot_df = raw_product_snapshot_df.select(
     F.lower(raw_product_snapshot_df.idempotency_key).alias("idempotency_key").cast("string"),

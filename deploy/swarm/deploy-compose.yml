@@ -1,0 +1,386 @@
+# =============================================================================
+# deploy-compose.yml  -  Docker Swarm stack: Kafka (KRaft x3) + ClickHouse Keeper (x3)
+#                        + ClickHouse (1 shard x 3 replica)
+#
+# Cụm: 1 manager + 3 worker. Mỗi worker (nhãn node slot=1|2|3) chạy đúng 1 kafka,
+# 1 keeper và 1 clickhouse -> mất 1 worker vẫn còn quorum (2/3) cho cả 3 thành phần.
+#
+# KHÔNG chạy trực tiếp `docker stack deploy -c deploy-compose.yml` vì stack deploy
+# không đọc ${VAR} từ file .env. Dùng scripts/deploy.sh (nạp env/stack.env rồi
+# `docker compose config | docker stack deploy -c - <stack>`).
+#
+# Giải thích chi tiết từng phần: docs/swarm/SWARM_DEPLOY.md
+# Cơ chế Replicated database:    docs/swarm/REPLICATED_DATABASE.md
+# =============================================================================
+
+# ---------- khối dùng chung (YAML anchor, được compose config bung ra) ----------
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "${LOG_MAX_SIZE:-50m}"
+    max-file: "${LOG_MAX_FILE:-5}"
+
+x-kafka: &kafka-base
+  image: ${KAFKA_IMAGE}
+  env_file:
+    - ./env/kafka.common.env
+  stop_grace_period: 60s
+  logging: *default-logging
+  networks:
+    - kafka-net
+  healthcheck:
+    test:
+      - CMD-SHELL
+      - /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9093 >/dev/null 2>&1 || exit 1
+    interval: 20s
+    timeout: 15s
+    retries: 10
+    start_period: 60s
+
+x-keeper: &keeper-base
+  image: ${KEEPER_IMAGE}
+  env_file:
+    - ./env/keeper.env
+  logging: *default-logging
+  networks:
+    - clickhouse-net
+  ulimits:
+    nofile:
+      soft: 262144
+      hard: 262144
+  healthcheck:
+    # four-letter-word "ruok" -> "imok"; dùng /dev/tcp để không phụ thuộc nc
+    test:
+      - CMD-SHELL
+      - exec 3<>/dev/tcp/127.0.0.1/9181 && echo ruok >&3 && read -t 3 -u 3 r && [ "$$r" = "imok" ]
+    interval: 20s
+    timeout: 10s
+    retries: 10
+    start_period: 30s
+
+x-clickhouse: &clickhouse-base
+  image: ${CLICKHOUSE_IMAGE}
+  env_file:
+    - ./env/clickhouse.env
+  # Đọc user/mật khẩu từ Swarm secret rồi giao cho entrypoint gốc của image
+  # (không phụ thuộc image có hỗ trợ CLICKHOUSE_PASSWORD_FILE hay không).
+  entrypoint:
+    - /bin/bash
+    - -c
+    - >-
+      export CLICKHOUSE_USER="$$(cat /run/secrets/clickhouse_admin_username)";
+      export CLICKHOUSE_PASSWORD="$$(cat /run/secrets/clickhouse_admin_password)";
+      exec /entrypoint.sh
+  stop_grace_period: 120s
+  logging: *default-logging
+  networks:
+    - clickhouse-net
+  ulimits:
+    nofile:
+      soft: 262144
+      hard: 262144
+  secrets:
+    - clickhouse_admin_username
+    - clickhouse_admin_password
+  healthcheck:
+    test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8123/ping | grep -q Ok || exit 1"]
+    interval: 20s
+    timeout: 10s
+    retries: 10
+    start_period: 90s
+
+x-kafka-resources: &kafka-resources
+  limits:
+    cpus: "${KAFKA_CPUS:-1}"
+    memory: ${KAFKA_MEM_LIMIT:-2G}
+  reservations:
+    memory: ${KAFKA_MEM_RESERVE:-1536M}
+
+x-keeper-resources: &keeper-resources
+  limits:
+    cpus: "${KEEPER_CPUS:-1}"
+    memory: ${KEEPER_MEM_LIMIT:-2G}
+  reservations:
+    memory: ${KEEPER_MEM_RESERVE:-512M}
+
+x-clickhouse-resources: &clickhouse-resources
+  limits:
+    cpus: "${CLICKHOUSE_CPUS:-2}"
+    memory: ${CLICKHOUSE_MEM_LIMIT:-3G}
+  reservations:
+    memory: ${CLICKHOUSE_MEM_RESERVE:-2G}
+
+x-restart: &restart-policy
+  condition: any
+  delay: 10s
+  window: 60s
+
+# update 1 service 1 lần, dừng-rồi-chạy (stateful, bind-mount: không chạy 2 task song song)
+x-update: &update-config
+  parallelism: 1
+  order: stop-first
+  delay: 30s
+  failure_action: rollback
+  monitor: 60s
+
+services:
+  # =========================================================================
+  # KAFKA  (KRaft, mỗi node vừa broker vừa controller)
+  # =========================================================================
+  kafka-1:
+    <<: *kafka-base
+    hostname: kafka-1
+    env_file:
+      - ./env/kafka.common.env
+      - ./env/kafka-1.env
+    ports:
+      - { target: 9092, published: 9092, protocol: tcp, mode: host }   # EXTERNAL (client ngoài Swarm)
+    volumes:
+      - ${DATA_ROOT}/kafka/data:/var/lib/kafka/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+      resources: *kafka-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  kafka-2:
+    <<: *kafka-base
+    hostname: kafka-2
+    env_file:
+      - ./env/kafka.common.env
+      - ./env/kafka-2.env
+    ports:
+      - { target: 9092, published: 9092, protocol: tcp, mode: host }
+    volumes:
+      - ${DATA_ROOT}/kafka/data:/var/lib/kafka/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+      resources: *kafka-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  kafka-3:
+    <<: *kafka-base
+    hostname: kafka-3
+    env_file:
+      - ./env/kafka.common.env
+      - ./env/kafka-3.env
+    ports:
+      - { target: 9092, published: 9092, protocol: tcp, mode: host }
+    volumes:
+      - ${DATA_ROOT}/kafka/data:/var/lib/kafka/data
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+      resources: *kafka-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  # =========================================================================
+  # CLICKHOUSE KEEPER  (raft 3 node)
+  # =========================================================================
+  keeper-1:
+    <<: *keeper-base
+    hostname: keeper-1
+    configs:
+      - source: keeper_1_config
+        target: /etc/clickhouse-keeper/keeper_config.xml
+        mode: 0444
+    volumes:
+      - ${DATA_ROOT}/keeper/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/keeper/logs:/var/log/clickhouse-keeper
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+      resources: *keeper-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  keeper-2:
+    <<: *keeper-base
+    hostname: keeper-2
+    configs:
+      - source: keeper_2_config
+        target: /etc/clickhouse-keeper/keeper_config.xml
+        mode: 0444
+    volumes:
+      - ${DATA_ROOT}/keeper/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/keeper/logs:/var/log/clickhouse-keeper
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+      resources: *keeper-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  keeper-3:
+    <<: *keeper-base
+    hostname: keeper-3
+    configs:
+      - source: keeper_3_config
+        target: /etc/clickhouse-keeper/keeper_config.xml
+        mode: 0444
+    volumes:
+      - ${DATA_ROOT}/keeper/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/keeper/logs:/var/log/clickhouse-keeper
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+      resources: *keeper-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  # =========================================================================
+  # CLICKHOUSE SERVER  (1 shard x 3 replica)
+  # =========================================================================
+  clickhouse-1:
+    <<: *clickhouse-base
+    hostname: clickhouse-1
+    configs:
+      - { source: ch_cluster,    target: /etc/clickhouse-server/config.d/10-cluster.xml,    mode: 0444 }
+      - { source: ch_keeper,     target: /etc/clickhouse-server/config.d/11-keeper.xml,     mode: 0444 }
+      - { source: ch_network,    target: /etc/clickhouse-server/config.d/12-network.xml,    mode: 0444 }
+      - { source: ch_logging,    target: /etc/clickhouse-server/config.d/13-logging.xml,    mode: 0444 }
+      - { source: ch_macros_1,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
+      - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
+      - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+    ports:
+      - { target: 8123, published: 8123, protocol: tcp, mode: host }   # HTTP / JDBC
+      - { target: 9000, published: 9000, protocol: tcp, mode: host }   # native
+    volumes:
+      - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+      resources: *clickhouse-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  clickhouse-2:
+    <<: *clickhouse-base
+    hostname: clickhouse-2
+    configs:
+      - { source: ch_cluster,    target: /etc/clickhouse-server/config.d/10-cluster.xml,    mode: 0444 }
+      - { source: ch_keeper,     target: /etc/clickhouse-server/config.d/11-keeper.xml,     mode: 0444 }
+      - { source: ch_network,    target: /etc/clickhouse-server/config.d/12-network.xml,    mode: 0444 }
+      - { source: ch_logging,    target: /etc/clickhouse-server/config.d/13-logging.xml,    mode: 0444 }
+      - { source: ch_macros_2,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
+      - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
+      - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+    ports:
+      - { target: 8123, published: 8123, protocol: tcp, mode: host }
+      - { target: 9000, published: 9000, protocol: tcp, mode: host }
+    volumes:
+      - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+      resources: *clickhouse-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  clickhouse-3:
+    <<: *clickhouse-base
+    hostname: clickhouse-3
+    configs:
+      - { source: ch_cluster,    target: /etc/clickhouse-server/config.d/10-cluster.xml,    mode: 0444 }
+      - { source: ch_keeper,     target: /etc/clickhouse-server/config.d/11-keeper.xml,     mode: 0444 }
+      - { source: ch_network,    target: /etc/clickhouse-server/config.d/12-network.xml,    mode: 0444 }
+      - { source: ch_logging,    target: /etc/clickhouse-server/config.d/13-logging.xml,    mode: 0444 }
+      - { source: ch_macros_3,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
+      - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
+      - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+    ports:
+      - { target: 8123, published: 8123, protocol: tcp, mode: host }
+      - { target: 9000, published: 9000, protocol: tcp, mode: host }
+    volumes:
+      - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
+      - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+      resources: *clickhouse-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+# -----------------------------------------------------------------------------
+# Mạng overlay. attachable để Spark / crawler / dashboard (deploy sau, kể cả
+# `docker run` hoặc stack khác) join bằng `external: true`.
+# -----------------------------------------------------------------------------
+networks:
+  kafka-net:
+    name: kafka-net
+    driver: overlay
+    attachable: true
+  clickhouse-net:
+    name: clickhouse-net
+    driver: overlay
+    attachable: true
+
+# -----------------------------------------------------------------------------
+# Swarm configs: file cấu hình được Swarm phân phối tới đúng node chạy task,
+# không cần copy tay. Config là bất biến -> tên gắn ${CONFIG_VERSION}; muốn đổi
+# nội dung: sửa file, tăng CONFIG_VERSION trong env/stack.env, deploy lại.
+# -----------------------------------------------------------------------------
+configs:
+  keeper_1_config:
+    name: ecom_keeper_1_${CONFIG_VERSION:-v1}
+    file: ./config/keeper/keeper_1.xml
+  keeper_2_config:
+    name: ecom_keeper_2_${CONFIG_VERSION:-v1}
+    file: ./config/keeper/keeper_2.xml
+  keeper_3_config:
+    name: ecom_keeper_3_${CONFIG_VERSION:-v1}
+    file: ./config/keeper/keeper_3.xml
+  ch_cluster:
+    name: ecom_ch_cluster_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/config.d/10-cluster.xml
+  ch_keeper:
+    name: ecom_ch_keeper_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/config.d/11-keeper.xml
+  ch_network:
+    name: ecom_ch_network_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/config.d/12-network.xml
+  ch_logging:
+    name: ecom_ch_logging_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/config.d/13-logging.xml
+  ch_macros_1:
+    name: ecom_ch_macros_1_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/macros/ch1.xml
+  ch_macros_2:
+    name: ecom_ch_macros_2_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/macros/ch2.xml
+  ch_macros_3:
+    name: ecom_ch_macros_3_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/macros/ch3.xml
+  ch_users_default:
+    name: ecom_ch_users_default_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/users.d/00-default-restrict.xml
+  ch_profile:
+    name: ecom_ch_profile_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/users.d/10-profile.xml
+
+# -----------------------------------------------------------------------------
+# Swarm secrets (mật khẩu ClickHouse). Mount tại /run/secrets/<tên>.
+# File thật nằm ở deploy/swarm/secrets/*.txt (gitignored, tạo từ *.template).
+# Muốn quản lý bằng `docker secret create` thay vì file: đổi sang
+#   clickhouse_admin_password: { external: true }
+# -----------------------------------------------------------------------------
+secrets:
+  clickhouse_admin_username:
+    file: ./secrets/clickhouse_admin_username.txt
+  clickhouse_admin_password:
+    file: ./secrets/clickhouse_admin_password.txt

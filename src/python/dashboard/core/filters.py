@@ -75,8 +75,8 @@ def filter_bar(*, dates: bool = True, category: bool = True, note: str | None = 
     """Một hàng bộ lọc phía trên mọi biểu đồ của trang. Trả về dict tham số cho truy vấn."""
     init_state()
     d_min, d_max, _ = date_bounds()
-    with st.container(border=True):
-        cols = st.columns([1.5, 1.3, 1.5], vertical_alignment="bottom") if dates else \
+    with st.container(border=True, key="filterbar"):
+        cols = st.columns([1.65, 1.35, 1.4], vertical_alignment="bottom") if dates else \
             st.columns([1.6, 2.4], vertical_alignment="bottom")
         i = 0
         if dates:

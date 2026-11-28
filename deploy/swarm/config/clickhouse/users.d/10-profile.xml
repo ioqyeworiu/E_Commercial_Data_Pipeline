@@ -1,0 +1,16 @@
+<!--
+  10-profile.xml - setting mặc định (profile default) cho mọi session.
+  - insert_deduplicate=1 (mặc định): Replicated*MergeTree bỏ qua block INSERT trùng y hệt
+    (cửa sổ replicated_deduplication_window) -> Spark retry append không tạo bản sao.
+  - Không bật select_sequential_consistency / insert_quorum mặc định (tốn hiệu năng); xem
+    docs/swarm/REPLICATED_DATABASE.md mục "Nhất quán đọc" để bật theo session khi cần.
+  - distributed_ddl_task_timeout: thời gian chờ DDL replicate tới replica khác.
+-->
+<clickhouse>
+    <profiles>
+        <default>
+            <insert_deduplicate>1</insert_deduplicate>
+            <distributed_ddl_task_timeout>300</distributed_ddl_task_timeout>
+        </default>
+    </profiles>
+</clickhouse>

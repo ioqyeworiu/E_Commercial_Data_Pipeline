@@ -1,0 +1,4 @@
+start=2026-11-17 06:52:22 UTC start_epoch=1794898342
+end=2026-11-17 07:11:53 UTC end_epoch=1794899513
+exit_code=143
+duration_sec=1171

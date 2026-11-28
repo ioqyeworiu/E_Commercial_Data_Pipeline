@@ -1,0 +1,5 @@
+== C-P: {"label": "C-P", "app_id": "app-20261117061901-0004", "start_ms": 1794896339690, "end_ms": 1794897974646, "app_dur_s": 1635.0, "spill_mem_mib": 0, "spill_disk_mib": 0}
+  stage {'stage': 0, 'tasks': 2, 'dur_s': 1596.3, 'failure': '', 'task_run_s': 3139.6, 'task_cpu_s': 1976.9, 'gc_s': 114.7, 'spill_mem_mib': 0, 'spill_disk_mib': 0, 'peak_exec_mem_task_mib': 0, 'shuffle_write_mib': 0, 'shuffle_read_mib': 0, 'records_read': 10000000, 'records_written': 10000000, 'tasks_by_executor': '0:1 1:1'} save
+  exec  {'executor': '0', 'host': 'spark-worker-2', 'tasks': 1, 'run_s': 1579.3, 'cpu_s': 987.1, 'peak_jvm_heap_mib': 163, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 401}
+  exec  {'executor': '1', 'host': 'spark-worker-1', 'tasks': 1, 'run_s': 1560.3, 'cpu_s': 989.8, 'peak_jvm_heap_mib': 152, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 391}
+  exec  {'executor': 'driver', 'host': '?', 'tasks': 0, 'run_s': 0.0, 'cpu_s': 0.0, 'peak_jvm_heap_mib': 124, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 478}

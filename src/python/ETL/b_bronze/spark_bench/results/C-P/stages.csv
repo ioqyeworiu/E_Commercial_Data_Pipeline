@@ -1,0 +1,2 @@
+stage,name,tasks,dur_s,failure,task_run_s,task_cpu_s,gc_s,spill_mem_mib,spill_disk_mib,peak_exec_mem_task_mib,shuffle_write_mib,shuffle_read_mib,records_read,records_written,tasks_by_executor
+0,save,2,1596.3,,3139.6,1976.9,114.7,0,0,0,0,0,10000000,10000000,0:1 1:1

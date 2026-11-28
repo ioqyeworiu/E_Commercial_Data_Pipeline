@@ -64,7 +64,7 @@ with tab3:
 # Chi tiết một sản phẩm [6.4]-[6.8]
 # ---------------------------------------------------------------------------------------------------
 section("Chi tiết sản phẩm", "Tìm theo tên hoặc product_id, hoặc chọn một dòng ở danh sách phía trên.")
-with st.container(border=True):
+with st.container(border=True, key="card-picker"):
     filters.product_picker()
 flt = filters.current()
 pid = flt["product_id"]
@@ -102,26 +102,27 @@ with st.container(border=True, key="card-6-4"):
         c = st.columns(4)
         disc = f"−{fmt_pct(r.current_discount_pct, 0)} so với giá gốc {fmt_vnd(r.current_list_price)}" \
             if not missing(r.current_discount_pct) and r.current_discount_pct > 0 else None
-        kpi(c[0], "Giá hiện tại", fmt_vnd(r.current_sell_price), disc, delta_color="off",
+        kpi(c[0], "Giá hiện tại", fmt_vnd(r.current_sell_price), disc, delta_color="off", icon="sell",
             help=f"Thấp nhất {fmt_vnd(r.min_sell_price)} · cao nhất {fmt_vnd(r.max_sell_price)} · TB {fmt_vnd(r.avg_sell_price)}")
         kpi(c[1], "Doanh thu toàn kỳ", fmt_vnd(r.revenue_total), f"hạng #{fmt_num(r.revenue_rank)}", delta_color="off",
+            icon="payments",
             help=f"Tính tới hết sản phẩm này, top sản phẩm tạo {fmt_pct(r.revenue_cum_share_pct)} doanh thu")
         kpi(c[2], "Số bán toàn kỳ", fmt_count(r.units_sold_total), f"{fmt_num(r.avg_daily_units, 1)} / ngày",
-            delta_color="off", help=f"Lũy kế \"đã bán\" trên Tiki: {fmt_count(r.sold_cum_latest)}")
+            delta_color="off", icon="shopping_bag", help=f"Lũy kế \"đã bán\" trên Tiki: {fmt_count(r.sold_cum_latest)}")
         kpi(c[3], "Bán 7 ngày gần nhất", fmt_count(r.units_last_7d), growth_delta(r.growth_7d_pct),
-            delta_desc="so với 7 ngày trước", help=f"Tính tới {r.as_of_date:%d/%m/%Y}")
+            delta_desc="so với 7 ngày trước", icon="trending_up", help=f"Tính tới {r.as_of_date:%d/%m/%Y}")
         c = st.columns(4)
         kpi(c[0], "Rating trên Tiki", f"{fmt_num(r.rating_latest, 1)} ★", f"{fmt_count(r.rating_cnt_latest)} lượt",
-            delta_color="off")
+            delta_color="off", icon="star")
         kpi(c[1], "Sao TB từ review", "—" if missing(r.avg_star) else f"{fmt_num(r.avg_star, 2)} ★",
-            f"{fmt_count(r.n_rated_reviews)} review có sao", delta_color="off")
+            f"{fmt_count(r.n_rated_reviews)} review có sao", delta_color="off", icon="reviews")
         neg = r.negative_pct
         kpi(c[2], "% review tiêu cực", fmt_pct(neg),
             None if missing(neg) else ("⚠ cao (≥ 15%)" if neg >= 15 else "dưới ngưỡng 15%"),
-            delta_color="red" if not missing(neg) and neg >= 15 else "off")
+            delta_color="red" if not missing(neg) and neg >= 15 else "off", icon="thumb_down")
         kpi(c[3], "Lần đổi giá", fmt_num(r.price_changes),
             f"{fmt_num(r.inflated_events)} lần nghi giảm giá ảo" if r.inflated_events else "không có giảm giá ảo",
-            delta_color="red" if r.inflated_events else "off",
+            delta_color="red" if r.inflated_events else "off", icon="price_change",
             help=f"Tăng {fmt_num(r.price_up)} · giảm {fmt_num(r.price_down)}")
         if r.n_rated_reviews:
             stars = pd.DataFrame({"s": [5, 4, 3, 2, 1], "n": [r.star_5, r.star_4, r.star_3, r.star_2, r.star_1]})
@@ -139,7 +140,8 @@ with st.container(border=True, key="card-6-4"):
 
 # ---- [6.5] giá & số bán theo ngày
 with card("6.5", flt, subtitle="Panel trên: giá bán đóng cửa, vùng nhạt = min–max trong ngày, đường xám = giá gốc ; "
-                               "chấm = ngày có đổi giá. Panel dưới: số bán ước tính. Theo khoảng ngày đang chọn.") as df:
+                               "chấm = ngày có đổi giá (xanh = giá đóng cửa giảm so với hôm trước, đỏ = tăng). "
+                               "Panel dưới: số bán ước tính. Theo khoảng ngày đang chọn.") as df:
     if df is not None:
         x = pd.to_datetime(df.full_date)
         f = C.two_panel("Giá (₫)", "Số bán ước tính / ngày", height=480, ratio=0.62)
@@ -154,11 +156,14 @@ with card("6.5", flt, subtitle="Panel trên: giá bán đóng cửa, vùng nhạ
                       row=1, col=1, customdata=df[["avg_discount_pct", "price_change_cnt"]],
                       hovertemplate="Giá bán: %{y:,.0f} ₫<br>% giảm TB: %{customdata[0]:,.1f}%"
                                     "<br>Số lần đổi giá: %{customdata[1]:,.0f}<extra></extra>")
-        chg = df[df.price_change_cnt > 0]
-        if len(chg):
-            f.add_scatter(x=pd.to_datetime(chg.full_date), y=chg.close_sell_price, mode="markers", name="Ngày đổi giá",
-                          marker=dict(size=9, color=t.series[0], line=dict(color=t.surface, width=2)), row=1, col=1,
-                          hoverinfo="skip")
+        step = df.close_sell_price.diff()
+        for mask, name, color in ((step < 0, "Giá giảm", t.series[0]), (step > 0, "Giá tăng", theme.neg(t)),
+                                  (step.fillna(0) == 0, "Đổi giá trong ngày", t.muted)):
+            chg = df[(df.price_change_cnt > 0) & mask]
+            if len(chg):
+                f.add_scatter(x=pd.to_datetime(chg.full_date), y=chg.close_sell_price, mode="markers", name=name,
+                              marker=dict(size=10, color=color, line=dict(color=t.surface, width=2)), row=1, col=1,
+                              hoverinfo="skip")
         f.add_bar(x=x, y=df.units_sold_est, name="Số bán", marker_color=t.seq[3], row=2, col=1, showlegend=False,
                   customdata=df[["revenue_est", "n_observations"]],
                   hovertemplate="Số bán: %{y:,.0f}<br>Doanh thu: %{customdata[0]:,.0f} ₫"

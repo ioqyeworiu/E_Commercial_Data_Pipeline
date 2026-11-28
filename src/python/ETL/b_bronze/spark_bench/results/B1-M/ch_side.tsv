@@ -1,0 +1,13 @@
+query_kind	queries	failed	total_s	max_s	cpu_s	peak_mem	spill_compressed	read_rows	written_rows
+Insert	10000	0	679	1.9	138.8	9.18 MiB	0.00 B	10000000	10000000
+Select	13	0	2206.3	2192.2	96	542.14 MiB	174.00 B	60300008	0
+dur_s	peak_mem	spill_compressed	read_rows	result_rows	query_head	query_tail
+2192.2	542.14 MiB	0.00 B	40200000	10000000	SELECT "idempotency_key","url_id","title","brand","price","discount","sell_price","sold","product_rate","product_rate_cnt","category_tree","brand_origin","made_	ot) GROUP BY h HAVING count() > 1) GROUP BY idempotency_key) SPARK_GEN_SUBQ_0
+14	540.38 MiB	0.00 B	20100000	0	SELECT * FROM (SELECT idempotency_key, url_id, observed_at, title, brand, price, discount, sell_price, sold, product_rate, product_rate_cnt, category_tree, bran	OUP BY h HAVING count() > 1) GROUP BY idempotency_key) SPARK_GEN_SUBQ_0 WHERE 1=0
+0.1	7.64 MiB	0.00 B	0	0	SELECT * FROM bronze_product_snapshot__sparkbench WHERE 1=0	_sparkbench WHERE 1=0
+0	8.64 MiB	87.00 B	1	1	SELECT version() as server_version	SELECT version() as server_version
+event_type	events	rows	total_s
+NewPart	10000	10000000	602.2
+MergeParts	2082	55323000	1082
+RemovePart	12554	58033210	0
+MergePartsStart	2087	0	0

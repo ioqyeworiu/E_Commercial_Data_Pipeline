@@ -1,0 +1,32 @@
+### 2026-11-17 14:13:44 run_bench.sh RUN_ID=20261117_sql RUNS=3 REPS=2 STAGES="loader_mt"
+run_id=20261117_sql
+clickhouse=26.7.35.11
+max_threads=2
+cgroup_memory=3.00 GiB
+container_limits=cpus=2000000000 mem=3221225472
+raw_product_snapshot=10050000 rows, 81 parts
+raw_user_review=525000 rows
+== [0] cài UDF + tạo bảng đo
+udf_install,ok,0.49
+== [2b] product: loader -> MergeTree
+p_loader_mt_r1,ok,145.92
+p_loader_mt_r2,ok,133.93
+p_loader_mt_r3,ok,127.81
+product_parts_after_merge=4
+"event_type","n","rows","sec","max_mem","bytes"
+"NewPart",32,10000000,27.1,"0.00 B","1.06 GiB"
+"MergeParts",5,16650959,76.7,"80.47 MiB","1.25 GiB"
+== [7] xuất số đo từ system.query_log
+== xong. Kết quả:
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_env.txt
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_function_cost.csv
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_product_part_log.csv
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_queries.csv
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_summary.csv
+src/python/ETL/b_bronze/spark_bench/results/sql/20261117_sql_wall.csv
+
+"name"         "n_runs"  "sec_min"  "sec_median"  "sec_max"  "cpu_s_median"  "peak_mem"  "spill"   "read_rows"  "written_rows"  "error_code"
+"p_loader_mt"  3         127.5      133.6         145.62     151.49          "1.02 GiB"  "0.00 B"  30150000     10049878        0
+"udf_install"  1         0.17       0.17          0.17       0.03            "0.00 B"    "0.00 B"  0            0               0
+
+"tbl"  "output_column"  "raw_column"  "read_only_sec"  "with_fn_sec"  "fn_cpu_s"

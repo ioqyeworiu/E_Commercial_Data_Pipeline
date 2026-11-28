@@ -1,0 +1,4 @@
+"table","event_type","n","rows","sec","max_mem"
+"bronze_product_snapshot__sqlbench","MergeParts",5,16595282,109.8,84656100
+"bronze_product_snapshot__sqlbench","NewPart",32,10000000,34.1,0
+"bronze_user_review__sqlbench","NewPart",1,524389,0.7,0

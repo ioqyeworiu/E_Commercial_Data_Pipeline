@@ -1,0 +1,4 @@
+run,app_id,executor_memory,stage,spill_count,spill_mib_in_memory,source
+A (dropDuplicates) 1w x 500m,app-20261115031853-0001,500m,0,87,9396,docker_mount/spark_standalone/spark_worker_1/work/app-20261115031853-0001/*/stderr
+A (dropDuplicates) 1w x 500m,app-20261115031853-0001,500m,2,67,7236,docker_mount/spark_standalone/spark_worker_1/work/app-20261115031853-0001/*/stderr
+B (RAW_DEDUP_QUERY cityHash64) 1w x 500m,app-20261115040839-0002,500m,0,0,0,docs/disk_usage/spark_spill_history.csv

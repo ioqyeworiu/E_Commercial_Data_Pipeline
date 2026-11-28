@@ -1,0 +1,16 @@
+<!--
+  ch1.xml - macros của clickhouse-1 (worker slot=1). Mount: config.d/20-macros.xml
+  Macros {cluster} {shard} {replica} được dùng trong:
+    - CREATE DATABASE ... ENGINE=Replicated('/clickhouse/databases/<db>', '{shard}', '{replica}')
+    - default_replica_path / default_replica_name (11-keeper.xml)
+  {replica} phải KHÁC nhau giữa các server, {shard} giống nhau (1 shard).
+  interserver_http_host: tên DNS mà các replica khác dùng để tải part (port 9009) từ server này.
+-->
+<clickhouse>
+    <macros>
+        <cluster>warehouse_cluster</cluster>
+        <shard>1</shard>
+        <replica>replica_1</replica>
+    </macros>
+    <interserver_http_host>clickhouse-1</interserver_http_host>
+</clickhouse>

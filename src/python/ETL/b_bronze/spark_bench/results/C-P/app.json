@@ -1,0 +1,9 @@
+{
+  "label": "C-P",
+  "app_id": "app-20261117061901-0004",
+  "start_ms": 1794896339690,
+  "end_ms": 1794897974646,
+  "app_dur_s": 1635.0,
+  "spill_mem_mib": 0,
+  "spill_disk_mib": 0
+}

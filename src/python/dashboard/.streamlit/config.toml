@@ -16,31 +16,38 @@ toolbarMode = "viewer"
 fastReruns = true
 
 # ---------------------------------------------------------------------------------------------------
-# Theme: hai bộ màu sáng / tối, người xem đổi trong menu ⋮ > Settings (mặc định theo hệ điều hành).
-# Màu lấy từ core/theme.py (bảng màu dataviz đã kiểm định CVD). Nền trang = "plane", card = "surface".
+# Theme: trắng hiện đại, dịu mắt (mặc định) + bộ màu tối để người xem tự đổi trong menu ⋮ > Settings.
+# Mặc định sáng do core/components.default_light_theme() đặt (Streamlit tự nó mặc định theo hệ điều hành).
+# Màu lấy từ core/theme.py: nền trang = "plane" #f9fafb (trắng dịu, bớt chói hơn #ffffff), card = "surface" #ffffff,
+# chữ = "ink" #1f2937 (không dùng đen tuyền). Font Inter (hỗ trợ đủ dấu tiếng Việt) nạp từ Google Fonts, không có mạng thì dùng
+# font hệ thống.
 # ---------------------------------------------------------------------------------------------------
 [theme]
-font = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-headingFont = "system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif"
-baseRadius = "0.6rem"
-buttonRadius = "0.5rem"
+font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"
+headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"
+baseRadius = "0.75rem"
+buttonRadius = "0.6rem"
+showWidgetBorder = true
 showSidebarBorder = true
-metricValueFontWeight = 650
+metricValueFontWeight = 700
 
 [theme.light]
 primaryColor = "#2a78d6"
-backgroundColor = "#f4f4f1"
-secondaryBackgroundColor = "#ebeae5"
-textColor = "#1c1b19"
+backgroundColor = "#f9fafb"
+secondaryBackgroundColor = "#f3f4f6"
+textColor = "#1f2937"
 linkColor = "#1c5cab"
-borderColor = "#dcdbd3"
-dataframeBorderColor = "#e1e0d9"
-dataframeHeaderBackgroundColor = "#f0efec"
+borderColor = "#e5e7eb"
+dataframeBorderColor = "#eef0f3"
+dataframeHeaderBackgroundColor = "#f8fafc"
+dataframeHeaderTextColor = "#4b5563"
+greenColor = "#0ca30c"
+redColor = "#d03b3b"
 chartCategoricalColors = ["#2a78d6", "#eb6834", "#1baf7a", "#eda100", "#e87ba4", "#008300", "#6250d6", "#e34948"]
 
 [theme.light.sidebar]
-backgroundColor = "#fcfcfb"
-secondaryBackgroundColor = "#f0efec"
+backgroundColor = "#ffffff"
+secondaryBackgroundColor = "#f3f4f6"
 
 [theme.dark]
 primaryColor = "#3987e5"

@@ -1,0 +1,4 @@
+"label","query_kind","sec","cpu_s","read_rows","read_bytes","written_rows","written_bytes","peak_memory_bytes","spill_compressed_bytes","parts_written","event_time"
+"bronze_sql_try_review","Insert",3.52,3.5,525000,196770791,524389,143094092,391321539,0,1,"2026-11-16 19:44:03"
+"bronze_sql_try_product","Create",5.54,4.15,10050000,673350000,49878,399024,634163160,0,0,"2026-11-16 19:44:32"
+"bronze_sql_try_product","Insert",147.65,182.16,20100000,17446130356,10000000,8659859604,1092832144,0,32,"2026-11-16 19:47:00"

@@ -1,0 +1,4 @@
+== B1-500m: {"label": "B1-500m", "app_id": "app-20261117065229-0006", "start_ms": 1794898347796, "end_ms": 1794899512384, "app_dur_s": 1164.6, "spill_mem_mib": 0, "spill_disk_mib": 0}
+  stage {'stage': 0, 'tasks': 1, 'dur_s': 1132.6, 'failure': 'Stage cancelled because SparkContext was shut down', 'task_run_s': 0.0, 'task_cpu_s': 0.0, 'gc_s': 0.0, 'spill_mem_mib': 0, 'spill_disk_mib': 0, 'peak_exec_mem_task_mib': 0, 'shuffle_write_mib': 0, 'shuffle_read_mib': 0, 'records_read': 0, 'records_written': 0, 'tasks_by_executor': ''} save
+  exec  {'executor': '0', 'host': 'spark-worker-1', 'tasks': 0, 'run_s': 0.0, 'cpu_s': 0.0, 'peak_jvm_heap_mib': 151, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 387}
+  exec  {'executor': 'driver', 'host': '?', 'tasks': 0, 'run_s': 0.0, 'cpu_s': 0.0, 'peak_jvm_heap_mib': 124, 'peak_onheap_exec_mib': 0, 'peak_onheap_storage_mib': 0, 'peak_rss_mib': 489}

@@ -14,7 +14,7 @@ flt = filters.filter_bar(dates=True, category=True,
                          note="[4.1], [4.5], [4.8] không lọc danh mục ; [4.3]–[4.7] không theo khoảng ngày "
                           "mà theo các ngày sale đã nạp.")
 t = theme.tokens()
-UP, DOWN = t.red_seq[2], t.series[0]          # tăng giá = đỏ, giảm giá = xanh (cặp diverging)
+UP, DOWN = theme.neg(t), t.series[0]          # tăng giá = đỏ (chiều xấu), giảm giá = xanh (cặp diverging)
 VERDICT = theme.verdict_colors(t)
 
 # ---- [4.1] số lần đổi giá
@@ -39,12 +39,15 @@ with card("4.1", flt, subtitle="Panel trên: số lần đổi giá mỗi ngày 
 # ---- [4.2] mức giảm giá vs bán | [4.8] phân bố đổi giá
 left, right = st.columns(2)
 with left:
-    with card("4.2", flt, subtitle="Chỉ ngày thường (không tính ngày sale). Nhãn = bội số so với nhóm không giảm. "
+    with card("4.2", flt, subtitle="Chỉ ngày thường (không tính ngày sale). Nhãn = bội số so với nhóm không giảm (cột xám). "
                                    "Đây là tương quan, không phải nhân quả.") as df:
         if df is not None:
             d = df.copy()
             d["band"] = d.discount_band.str.split(". ", n=1).str[-1]
-            colors = theme.ordinal(len(d))
+            # mốc so sánh "không giảm" (×1,00) xám, các mức giảm theo ramp xanh nhạt -> đậm
+            base = d.discount_band.str.startswith("0.")
+            ramp = iter(theme.ordinal(int((~base).sum())))
+            colors = [t.neutral if b else next(ramp) for b in base]
             f = C.two_panel("Bán TB / sản phẩm / ngày", "% doanh thu", height=440, ratio=0.6)
             f.add_bar(x=d.band, y=d.units_per_product_day, marker_color=colors, row=1, col=1, showlegend=False,
                       text=[f"×{fmt_num(v, 2)}" for v in d.index_vs_no_discount], textposition="outside", cliponaxis=False,
@@ -138,19 +141,20 @@ ev = flt["sale_event"]
 
 left, right = st.columns(2)
 with left:
-    with card("4.5", flt, subtitle=f"Sale {ev}: khoảng cách giữa hai điểm = phần giảm \"trên giấy\". "
+    with card("4.5", flt, subtitle=f"Sale {ev}: đoạn đỏ nhạt giữa hai điểm = phần giảm \"trên giấy\". "
                                    "Chỉ tính sản phẩm ghi giảm ≥ 10%, danh mục có ≥ 20 sản phẩm tham gia.") as df:
         if df is not None:
             d = df.sort_values("gap_pct_points", ascending=False)
             f = C.fig(height=max(300, 28 * len(d) + 110))
             for _, r in d.iterrows():
                 f.add_scatter(x=[r.avg_real_discount_pct, r.avg_shown_discount_pct], y=[r.category_level_1] * 2,
-                              mode="lines", line=dict(color=t.axis, width=3), hoverinfo="skip", showlegend=False)
+                              mode="lines", line=dict(color=theme.rgba(UP, 0.35), width=6), hoverinfo="skip",
+                              showlegend=False)
             f.add_scatter(x=d.avg_real_discount_pct, y=d.category_level_1, mode="markers", name="% giảm thật (so với giá 30 ngày)",
                           marker=dict(size=11, color=t.series[0], line=dict(color=t.surface, width=2)),
                           hovertemplate="<b>%{y}</b><br>% giảm thật: %{x:,.1f}%<extra></extra>")
             f.add_scatter(x=d.avg_shown_discount_pct, y=d.category_level_1, mode="markers", name="% giảm hiển thị",
-                          marker=dict(size=11, color=t.series[1], line=dict(color=t.surface, width=2)),
+                          marker=dict(size=11, color=UP, line=dict(color=t.surface, width=2)),
                           customdata=d[["gap_pct_points", "participants", "fake_discount_pct"]],
                           hovertemplate="<b>%{y}</b><br>% giảm hiển thị: %{x:,.1f}%<br>Chênh lệch: %{customdata[0]:,.1f} điểm %"
                                         "<br>SP tham gia: %{customdata[1]:,.0f}<br>% giảm giá ảo: %{customdata[2]:,.1f}%<extra></extra>")
@@ -162,7 +166,7 @@ with right:
         if df is not None:
             d = df.copy()
             d["label"] = d.seller_name + d.badge.map(lambda b: " ✓" if b == "official" else "")
-            f = C.bar_h(d, "label", "fake_discount_products",
+            f = C.bar_h(d, "label", "fake_discount_products", color=theme.neg(t),
                         text=[f"{fmt_num(n)} SP · {fmt_pct(p)}" for n, p in zip(d.fake_discount_products, d.fake_discount_pct)],
                         customdata=d[["products_on_event_day", "avg_list_inflation_pct", "avg_real_discount_pct", "fake_discount_revenue"]],
                         hover="<b>%{y}</b><br>SP giảm giá ảo: %{x:,.0f} / %{customdata[0]:,.0f}"

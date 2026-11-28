@@ -1,0 +1,22 @@
+# Cấu hình M (thử nghiệm RAM): 1 worker, container 3 GB, worker cho executor tối đa 2560m (executor 2g + 384m overhead).
+# Áp: docker compose -f docker-compose.yml -f src/python/ETL/b_bronze/spark_bench/compose.1w-3g.yml up -d --no-deps spark_worker_1
+# Trả lại: docker compose up -d --no-deps spark_worker_1   (cấu hình gốc 1g)
+services:
+  spark_worker_1:
+    mem_limit: 3g
+    environment:
+      SPARK_DAEMON_MEMORY: 256m   # JVM của chính worker (mặc định 1g), chừa RAM container cho executor
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-1
+      - --cores
+      - "1"
+      - --memory
+      - "2560m"
+      - --webui-port
+      - "8080"
+      - --work-dir
+      - /opt/spark/work
+      - spark://spark-master:7077

@@ -1,0 +1,43 @@
+    ┌─tbl─────────────────────┬─metric───────────┬────────────sql_value─┬──────────spark_value─┬─result─┐
+ 1. │ bronze_product_snapshot │ rows             │             10000000 │             10000000 │ OK     │
+ 2. │ bronze_product_snapshot │ keys             │             10000000 │             10000000 │ OK     │
+ 3. │ bronze_product_snapshot │ url_id           │  7035226434282082977 │  7035226434282082977 │ OK     │
+ 4. │ bronze_product_snapshot │ title            │  7863943683041496855 │  7863943683041496855 │ OK     │
+ 5. │ bronze_product_snapshot │ brand            │ 15358850247005014055 │ 15358850247005014055 │ OK     │
+ 6. │ bronze_product_snapshot │ brand_normalized │  8620260570747424279 │  8620260570747424279 │ OK     │
+ 7. │ bronze_product_snapshot │ price            │ 15969057123312215642 │ 15969057123312215642 │ OK     │
+ 8. │ bronze_product_snapshot │ discount         │  5109170438346306111 │  5109170438346306111 │ OK     │
+ 9. │ bronze_product_snapshot │ sell_price       │ 10782142145463893478 │ 10782142145463893478 │ OK     │
+10. │ bronze_product_snapshot │ sold             │  4418035417300861018 │  4418035417300861018 │ OK     │
+11. │ bronze_product_snapshot │ product_rate     │  9404858667193624619 │  9404858667193624619 │ OK     │
+12. │ bronze_product_snapshot │ product_rate_cnt │   502373053617646485 │   502373053617646485 │ OK     │
+13. │ bronze_product_snapshot │ category_tree    │  9479438820949447091 │  9479438820949447091 │ OK     │
+14. │ bronze_product_snapshot │ brand_origin     │ 17713524976269020276 │ 17713524976269020276 │ OK     │
+15. │ bronze_product_snapshot │ made_in          │  2701939855810624060 │  2701939855810624060 │ OK     │
+16. │ bronze_product_snapshot │ warranty         │  1063019547825260889 │  1063019547825260889 │ OK     │
+17. │ bronze_product_snapshot │ description      │ 18032987416244390202 │ 18032987416244390202 │ OK     │
+18. │ bronze_product_snapshot │ seller           │ 16672617437097444468 │ 16672617437097444468 │ OK     │
+19. │ bronze_product_snapshot │ seller_rate      │  5193067895672395701 │  5193067895672395701 │ OK     │
+20. │ bronze_product_snapshot │ seller_rate_cnt  │  6764715762224393550 │  6764715762224393550 │ OK     │
+21. │ bronze_product_snapshot │ additional_info  │  7621909530653088643 │  7621909530653088643 │ OK     │
+22. │ bronze_product_snapshot │ observed_at      │  2989125660684134400 │  2989125660684134400 │ OK     │
+23. │ bronze_product_snapshot │ content_hash     │  9980225000634678051 │  9980225000634678051 │ OK     │
+    └─────────────────────────┴──────────────────┴──────────────────────┴──────────────────────┴────────┘
+    ┌─tbl────────────────┬─metric──────────┬────────────sql_value─┬──────────spark_value─┬─result─┐
+ 1. │ bronze_user_review │ rows            │               524389 │               524389 │ OK     │
+ 2. │ bronze_user_review │ keys            │               524389 │               524389 │ OK     │
+ 3. │ bronze_user_review │ url_id          │ 16089291292553936016 │ 16089291292553936016 │ OK     │
+ 4. │ bronze_user_review │ user_name       │ 14231937430645859687 │ 14231937430645859687 │ OK     │
+ 5. │ bronze_user_review │ joined_duration │  3019416411456671652 │  3019416411456671652 │ OK     │
+ 6. │ bronze_user_review │ reviewed        │  9507546405075310720 │  9507546405075310720 │ OK     │
+ 7. │ bronze_user_review │ thank_received  │  8053497718423826275 │  8053497718423826275 │ OK     │
+ 8. │ bronze_user_review │ star_score      │ 10642295516010380286 │ 10642295516010380286 │ OK     │
+ 9. │ bronze_user_review │ comment         │  1264073333628369973 │  1264073333628369973 │ OK     │
+10. │ bronze_user_review │ status          │  8717658719486821696 │  8717658719486821696 │ OK     │
+11. │ bronze_user_review │ images_urls     │ 13074275790963901774 │ 13074275790963901774 │ OK     │
+12. │ bronze_user_review │ rated_at        │ 17668307017723654017 │ 17668307017723654017 │ OK     │
+13. │ bronze_user_review │ use_time        │ 14063417097614999331 │ 14063417097614999331 │ OK     │
+14. │ bronze_user_review │ prod_properties │ 11037537670255499396 │ 11037537670255499396 │ OK     │
+15. │ bronze_user_review │ observed_at     │ 14260528243210807311 │ 14260528243210807311 │ OK     │
+16. │ bronze_user_review │ content_hash    │ 17847700719213934365 │ 17847700719213934365 │ OK     │
+    └────────────────────┴─────────────────┴──────────────────────┴──────────────────────┴────────┘

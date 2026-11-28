@@ -95,12 +95,24 @@ Tương tác:
 Theo skill dataviz:
 
 - **Không dùng biểu đồ 2 trục Y.** Các truy vấn mà comment SQL gợi ý "combo / trục phụ" ([1.2], [4.1], [5.3], [6.5]) được vẽ thành 2 panel chung trục X.
-- **Màu:**
-  - Bảng categorical 8 màu đã kiểm định cho người mù màu, dùng theo thứ tự cố định. Mỗi danh mục cấp 1 giữ một màu trên mọi trang (`core/theme.py`).
-  - Dữ liệu có thứ tự (phân khúc giá, mức giảm, nhóm sao, thâm niên) dùng ramp một sắc xanh.
-  - Dữ liệu có dấu (tăng trưởng, tăng / giảm giá, 5→1 sao) dùng cặp xanh ↔ đỏ. Chênh lệch quá nhỏ để xám.
-  - Màu status (xanh lá / vàng / đỏ) chỉ dùng cho kết luận khuyến mãi, cấu trúc thị trường và điểm rủi ro, và luôn kèm nhãn chữ.
-- **Theme sáng / tối:** đổi trong menu ⋮ › Settings. Mặc định theo hệ điều hành. Biểu đồ đổi bộ màu tương ứng.
+- **Màu có nghĩa.** Mỗi biểu đồ tô màu đậm đúng chỗ thể hiện ý chính, phần bối cảnh để xám. Một màu giữ cùng một nghĩa trên cả 6 trang (token trong `core/theme.py`):
+
+  | Màu | Nghĩa | Ví dụ |
+  |---|---|---|
+  | Xanh dương `#2a78d6` | điểm cần nhìn; chiều tăng hoặc tốt của số có dấu | top 3 danh mục [1.3], top 3 brand [2.3], % doanh thu [2.7], tăng trưởng dương |
+  | Xám `#bcc5d1` | bối cảnh, nhóm "khác", mốc so sánh | ngày thường [1.2] [1.5], mức "không giảm" [4.2], % số sản phẩm [2.7] |
+  | Cam hổ phách `#eda100` | ngày sale | cột ngày sale [1.2] [1.5], dải nền ngày sale trên mọi biểu đồ theo ngày |
+  | Đỏ `#e34948` | chiều giảm hoặc xấu | tăng trưởng âm, tăng giá [4.1] [4.8], % hiển thị [4.5], seller giảm giá ảo [4.6] |
+  | Xanh lá / vàng / đỏ thẫm (status) | kết luận tốt / cần lưu ý / nghiêm trọng, luôn kèm nhãn chữ | kết luận khuyến mãi [4.4], cấu trúc thị trường [2.4], nhóm brand [2.5], mức rủi ro [3.6] |
+  | Ramp xanh nhạt → đậm | độ lớn, nhóm có thứ tự | phân khúc giá [2.6], mức giảm [4.2], thâm niên [5.5], nhóm sao [5.7], treemap [1.4] |
+  | 8 màu categorical | chỉ dùng khi danh tính là trọng tâm | top 5 danh mục [2.2], top 5 seller [3.4] |
+
+  - Bảng categorical 8 màu đã kiểm định cho người mù màu, dùng theo thứ tự cố định. Mỗi danh mục cấp 1 giữ một màu trên mọi trang.
+  - Biểu đồ có một ý chính nổi bật còn có một dòng nền xanh nhạt, icon bóng đèn, nêu ý đó bằng chữ và số tự tính ([1.3], [2.3], [2.8]).
+- **Theme:**
+  - Mặc định là giao diện sáng: nền trang trắng dịu `#f9fafb`, card trắng có viền mảnh và bóng nhẹ, chữ xám đậm `#1f2937` thay cho đen tuyền để đỡ chói. Mọi màu chữ đạt chuẩn tương phản WCAG AA (≥ 4,5 : 1).
+  - Người xem đổi sang tối trong menu ⋮ › Settings. Lựa chọn được nhớ, kể cả khi mở trang khác. Streamlit tự nó mặc định theo hệ điều hành; app đổi mặc định sang sáng bằng `components.default_light_theme()`.
+  - Font Inter nạp từ Google Fonts. Không có mạng thì trình duyệt dùng font hệ thống.
 - **Bảng dữ liệu:** mỗi card có mục "Xem bảng dữ liệu" kèm nút tải CSV.
 - **Số liệu:** định dạng kiểu Việt Nam (1.234,5). Tiền tệ rút gọn thành tr / tỷ / nghìn tỷ ₫.
 
@@ -366,7 +378,7 @@ Bộ lọc: khoảng ngày. Trang này tính trên toàn sàn, không lọc danh
   - Rating TB = `sum(rating_sum) / sum(rated_products)`.
   - Seller / brand hoạt động = số khóa seller (M4) / brand (M3) khác nhau xuất hiện trong kỳ, bỏ nhóm "Không rõ".
 - **Trình bày:**
-  - 8 thẻ chia 2 hàng. Chỉ doanh thu / ngày và số bán / ngày có mũi tên % so với kỳ trước.
+  - 8 thẻ chia 2 hàng, mỗi thẻ có icon. Chỉ doanh thu / ngày và số bán / ngày có mũi tên % so với kỳ trước.
   - Tooltip ⓘ của từng thẻ chứa số phụ: số ngày tin cậy, tổng số bán, % sản phẩm-ngày có giảm giá, số lượt đánh giá mới, số lần đổi giá, số lần nghi giảm giá ảo.
 
 #### [1.2] Xu hướng doanh thu theo ngày
@@ -378,9 +390,9 @@ Bộ lọc: khoảng ngày. Trang này tính trên toàn sàn, không lọc danh
   - TB trượt 7 ngày = `avg(revenue_est)` của ngày đó và 6 dòng trước nó (window function). Window chỉ chạy trên các ngày trong khoảng đang lọc, nên 6 ngày đầu khoảng là trung bình của ít hơn 7 ngày.
   - % giảm TB = `discount_pct_sum / products_observed`.
 - **Trình bày:** 2 panel chung trục ngày, thay cho biểu đồ 2 trục Y.
-  - Panel trên: cột doanh thu và đường TB trượt 7 ngày.
-  - Panel dưới: đường % giảm TB.
-  - Ngày sale tô nền vàng, kèm nhãn tên sự kiện.
+  - Panel trên: cột doanh thu và đường TB trượt 7 ngày (xanh đậm). Cột ngày sale màu cam, cột ngày thường màu xám, để thấy ngay doanh thu vọt lên vào ngày sale.
+  - Panel dưới: đường % giảm TB màu xám, chấm ngày sale to hơn và màu cam.
+  - Ngày sale tô nền cam nhạt, kèm nhãn tên sự kiện.
   - Đơn vị tiền (tr / tỷ / nghìn tỷ ₫) tự đổi theo độ lớn. Rê chuột để xem thứ, số bán và số sản phẩm có bán.
 
 #### [1.3] Doanh thu theo danh mục cấp 1, thị phần và tăng trưởng
@@ -392,7 +404,7 @@ Bộ lọc: khoảng ngày. Trang này tính trên toàn sàn, không lọc danh
   - Tăng trưởng = (doanh thu kỳ này / số ngày kỳ này) ÷ (doanh thu kỳ trước / số ngày kỳ trước) − 1.
   - Kèm theo: số bán, giá bán bình quân, số sản phẩm TB / ngày.
 - **Trình bày:** 2 cột bar ngang dùng chung danh sách danh mục, xếp theo doanh thu.
-  - Cột trái: doanh thu, nhãn là % thị phần.
+  - Cột trái: doanh thu, nhãn là % thị phần. 3 danh mục lớn nhất tô xanh, còn lại xám. Dòng ý chính phía trên ghi 3 danh mục này chiếm bao nhiêu % doanh thu.
   - Cột phải: % tăng trưởng. Xanh = tăng, đỏ = giảm, xám = trong khoảng ±1%.
 
 #### [1.4] Cơ cấu doanh thu danh mục cấp 1 > cấp 2
@@ -423,7 +435,7 @@ Bộ lọc: khoảng ngày. Trang này tính trên toàn sàn, không lọc danh
   - Uplift = chỉ số của loại ngày đó ÷ chỉ số của ngày thường.
 - **Trình bày:** 2 bar ngang cạnh nhau: doanh thu / ngày và bán TB / sản phẩm / ngày.
   - Nhãn "×3,35" là uplift.
-  - Ngày sale màu xanh, ngày sau sale xanh nhạt, ngày thường xám (mốc so sánh).
+  - Ngày sale màu cam, ngày sau sale cam nhạt, ngày thường xám (mốc so sánh).
   - Loại ngày nào không có trong khoảng đang chọn thì không hiện.
 
 #### [1.6] Mùa vụ theo thứ trong tuần
@@ -435,7 +447,7 @@ Bộ lọc: khoảng ngày. Trang này tính trên toàn sàn, không lọc danh
   - Tính doanh thu TB / ngày của từng thứ.
   - Chênh lệch = TB của thứ đó ÷ trung bình của 7 thứ − 1.
 - **Trình bày:** cột từ Thứ Hai tới Chủ Nhật, nhãn là % chênh lệch so với TB tuần.
-  - Xanh = cao hơn TB quá 2%, đỏ = thấp hơn quá 2%, xám = chênh không đáng kể.
+  - Xanh = cao hơn TB quá 2%, đỏ = thấp hơn quá 2%, xám = chênh không đáng kể. Thứ có doanh thu cao nhất có nhãn "cao nhất".
   - Với khoảng 14 ngày, mỗi thứ chỉ có 1–2 ngày (rê chuột để xem số ngày). Chọn "Toàn kỳ" để kết luận chắc hơn.
 
 ### Dashboard 2: Danh mục & thương hiệu (`02_category_brand.sql`)
@@ -463,7 +475,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1. Có 2 ngoại lệ: [2.4] lu�
   - Cộng `revenue_est` theo ngày × danh mục.
 - **Trình bày:** stacked area. Chiều cao tổng = doanh thu của cả phạm vi đang xem.
   - Mỗi danh mục cấp 1 giữ một màu cố định trên mọi trang, theo thứ hạng doanh thu toàn kỳ. Khi đã drill-down xuống cấp 2, màu được gán theo thứ hạng trong biểu đồ. "khác" màu xám.
-  - Ngày sale tô nền vàng. Rê chuột để xem giá trị của từng lớp trong ngày.
+  - Ngày sale tô nền cam nhạt. Rê chuột để xem giá trị của từng lớp trong ngày.
 
 #### [2.3] Top 15 thương hiệu theo doanh thu
 
@@ -474,7 +486,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1. Có 2 ngoại lệ: [2.4] lu�
   - Thị phần = doanh thu của brand / tổng doanh thu mọi brand đã biết trong phạm vi. Lấy 15 brand đầu.
   - Giá bán bình quân, % giảm TB, rating TB và tăng trưởng / ngày tính như [1.1].
 - **Trình bày:**
-  - Bar ngang thị phần, nhãn là %, tên brand kèm xuất xứ.
+  - Bar ngang thị phần, nhãn là %, tên brand kèm xuất xứ. 3 brand dẫn đầu tô xanh, còn lại xám; dòng ý chính ghi 3 brand này chiếm bao nhiêu % thị phần.
   - Bảng phụ bên dưới: giá, % giảm, rating, tăng trưởng (tô xanh / đỏ).
 
 #### [2.4] Mức độ tập trung thị trường theo danh mục
@@ -505,7 +517,8 @@ Bộ lọc: khoảng ngày và danh mục cấp 1. Có 2 ngoại lệ: [2.4] lu�
   - Góc phần tư dựa trên hai đường X = 0 và Y = rating TB của 30 brand.
   - Kỳ trước không có ngày tin cậy nào thì truy vấn trả về rỗng.
 - **Trình bày:**
-  - Bubble một màu, diện tích bóng theo doanh thu. Tên ghi trực tiếp cho 8 brand lớn nhất.
+  - Diện tích bóng theo doanh thu. Tên ghi trực tiếp cho 8 brand lớn nhất.
+  - Màu theo nhóm (cột `quadrant`): xanh lá = ngôi sao, vàng = tăng nhưng rating thấp, xanh dương = rating tốt nhưng chững lại, đỏ = cần chú ý. Có legend. Màu chỉ nhắc lại điều vị trí đã nói, nên người mù màu đỏ-lục vẫn đọc được nhờ góc phần tư và nhãn góc.
   - Có 2 đường chia và tên của 4 góc.
   - Brand không tính được tăng trưởng (doanh thu kỳ trước = 0) bị bỏ. Nếu không còn brand nào, card nhắc chọn khoảng ngày muộn hơn.
 
@@ -529,7 +542,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1. Có 2 ngoại lệ: [2.4] lu�
   - Đếm sản phẩm và cộng doanh thu theo `abc_class`, chia cho tổng để ra % sản phẩm và % doanh thu.
   - `abc_class` chỉ được xếp một lần trên **toàn sàn**. Vì vậy khi lọc một danh mục, "A" vẫn nghĩa là sản phẩm thuộc nhóm tạo 80% doanh thu của toàn sàn.
   - Bảng dữ liệu có thêm giá hiện tại TB và sao review TB của mỗi nhóm.
-- **Trình bày:** cột nhóm cho từng nhóm A / B / C / N: xanh = % số sản phẩm, cam = % doanh thu.
+- **Trình bày:** cột nhóm cho từng nhóm A / B / C / N: xám = % số sản phẩm, xanh = % doanh thu. Ở nhóm A, cột xanh cao vượt cột xám: ít sản phẩm nhưng tạo phần lớn doanh thu.
 
 #### [2.8] Đường cong Pareto
 
@@ -539,7 +552,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1. Có 2 ngoại lệ: [2.4] lu�
   - Xếp sản phẩm trong phạm vi lọc theo doanh thu giảm dần, rồi tính doanh thu lũy kế.
   - Chia sản phẩm thành 100 bách phân vị theo thứ hạng (`ceil(hạng / n × 100)`). Mỗi bách phân vị lấy % doanh thu lũy kế ở sản phẩm cuối nhóm.
   - Khác với [2.7], thứ hạng ở đây được tính lại trong danh mục đang lọc.
-- **Trình bày:** đường có tô nền, có chấm và chú thích tại mốc 10% và 20% sản phẩm, có vạch ngang ở mức 80% doanh thu.
+- **Trình bày:** đường có tô nền, có chấm và chú thích tại mốc 10% và 20% sản phẩm, có vạch ngang ở mức 80% doanh thu. Vùng 0–20% sản phẩm tô xanh nhạt, mốc 20% có chấm to và chữ đậm. Dòng ý chính ghi "20% sản phẩm bán chạy nhất tạo y% doanh thu".
 
 ### Dashboard 3: Người bán (`03_seller.sql`)
 
@@ -602,7 +615,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1.
 - **Trình bày:** 2 panel.
   - Panel trên: đường rating của từng seller, chỉ vẽ những ngày seller đã có đánh giá. Rating không cộng được nên không gộp các seller.
   - Panel dưới: cột chồng số lượt đánh giá mới mỗi ngày.
-  - Mỗi seller một màu, chú giải ở dưới. Ngày sale tô nền vàng.
+  - Mỗi seller một màu, chú giải ở dưới. Ngày sale tô nền cam nhạt.
 
 #### [3.6] Seller cần theo dõi
 
@@ -615,7 +628,7 @@ Bộ lọc: khoảng ngày và danh mục cấp 1.
 
   Chỉ giữ seller có điểm > 0, xếp theo điểm rồi theo doanh thu, tối đa 50 seller.
 - **Trình bày:**
-  - 3 thẻ đếm số seller ở từng mức 🔴 3 / 🟠 2 / 🟡 1. Số đếm chỉ tính trong tối đa 50 seller được trả về.
+  - 3 thẻ đếm số seller ở từng mức 🔴 3 / 🟠 2 / 🟡 1, viền trái thẻ theo màu mức rủi ro. Số đếm chỉ tính trong tối đa 50 seller được trả về.
   - Bảng có cột "Dấu hiệu" ghi lý do. % review tiêu cực ≥ 15% tô đỏ, cột thay đổi rating tô xanh / đỏ.
 
 ### Dashboard 4: Giá & khuyến mãi (`04_pricing_promotion.sql`)
@@ -634,7 +647,7 @@ Bộ lọc: khoảng ngày, danh mục cấp 1, và ngày sale (chỉ cho [4.5]�
 - **Trình bày:** 2 panel.
   - Panel trên: cột chồng. Giảm giá màu xanh, tăng giá màu đỏ, chỉ đổi giá gốc màu xám.
   - Panel dưới: đường số lần nghi giảm giá ảo, màu đỏ cảnh báo.
-  - Ngày sale tô nền vàng.
+  - Ngày sale tô nền cam nhạt.
 
 #### [4.2] Giảm giá sâu hơn có bán nhiều hơn không?
 
@@ -645,7 +658,7 @@ Bộ lọc: khoảng ngày, danh mục cấp 1, và ngày sale (chỉ cho [4.5]�
   - Chia theo mức giảm hiển thị: không giảm, < 10%, 10–20%, 20–30%, 30–40%, ≥ 40%.
   - Mỗi mức tính bán TB / sản phẩm / ngày, % sản phẩm có bán, % doanh thu.
   - Chỉ số = bán TB / sản phẩm của mức đó ÷ bán TB / sản phẩm của nhóm không giảm.
-- **Trình bày:** 2 panel dùng chung trục mức giảm, màu từ xanh nhạt tới xanh đậm.
+- **Trình bày:** 2 panel dùng chung trục mức giảm. Cột "không giảm" màu xám vì là mốc ×1,00, các mức giảm đi từ xanh nhạt tới xanh đậm.
   - Panel trên: bán TB / sản phẩm / ngày, nhãn "×1,05" là so với nhóm không giảm.
   - Panel dưới: % doanh thu của ngày thường.
 
@@ -691,7 +704,7 @@ Bộ lọc: khoảng ngày, danh mục cấp 1, và ngày sale (chỉ cho [4.5]�
   - Chỉ tính sản phẩm ghi giảm ≥ 10%, và chỉ giữ danh mục có ≥ 20 sản phẩm tham gia.
   - Mỗi danh mục: % giảm hiển thị TB, % giảm thật TB, chênh lệch (điểm %), % giảm giá ảo.
   - Xếp theo chênh lệch.
-- **Trình bày:** biểu đồ dumbbell. Chấm xanh = % giảm thật, chấm cam = % giảm hiển thị, đoạn nối giữa hai chấm = phần chênh.
+- **Trình bày:** biểu đồ dumbbell. Chấm xanh = % giảm thật, chấm đỏ = % giảm hiển thị, đoạn nối đỏ nhạt và dày giữa hai chấm = phần giảm "trên giấy".
 
 #### [4.6] Seller có nhiều sản phẩm giảm giá ảo nhất
 
@@ -701,7 +714,7 @@ Bộ lọc: khoảng ngày, danh mục cấp 1, và ngày sale (chỉ cho [4.5]�
   - Bỏ "Không rõ người bán".
   - Mỗi seller: số sản phẩm có mặt ngày sale ; số và % sản phẩm giảm giá ảo ; % nâng giá gốc TB và % giảm thật TB của các sản phẩm đó ; doanh thu từ các sản phẩm đó.
   - Lấy 15 seller có nhiều sản phẩm giảm giá ảo nhất. Nếu bằng nhau thì xếp theo doanh thu.
-- **Trình bày:** bar ngang số sản phẩm giảm giá ảo, nhãn "n SP · tỉ lệ", dấu ✓ = official.
+- **Trình bày:** bar ngang màu đỏ (hành vi xấu) theo số sản phẩm giảm giá ảo, nhãn "n SP · tỉ lệ", dấu ✓ = official.
 
 #### [4.7] Danh sách sản phẩm giảm giá ảo
 
@@ -757,8 +770,8 @@ Bộ lọc: danh mục cấp 1.
 - **Nguồn:** M8, bỏ tháng không xác định (1970-01). Bộ lọc: danh mục.
 - **Cách tính:** `GROUP BY review_month`: số review, sao TB, % tiêu cực, % có ảnh.
 - **Trình bày:** 2 panel theo tháng.
-  - Panel trên: cột số review.
-  - Panel dưới: đường sao TB.
+  - Panel trên: cột số review (xanh).
+  - Panel dưới: đường sao TB màu vàng sao `#c98500`.
   - Rê chuột vào cột để xem % review có ảnh và % tiêu cực.
 
 #### [5.4] Chất lượng review theo danh mục
@@ -769,7 +782,7 @@ Bộ lọc: danh mục cấp 1.
   - Khi chưa chọn danh mục, mỗi dòng là một danh mục cấp 1. Khi đã chọn, mỗi dòng là một danh mục cấp 2 của nó.
   - Chỉ giữ nhóm có ≥ 100 review có sao, để tỉ lệ không dao động vì mẫu nhỏ.
   - Tính % tiêu cực, sao TB, % tích cực, % có ảnh, số từ TB, rồi xếp theo % tiêu cực.
-- **Trình bày:** bar ngang màu đỏ, nhãn "% tiêu cực · sao TB". Bấm một thanh để drill-down (đặt bộ lọc danh mục), bấm nút "← Về tất cả danh mục" để quay lại.
+- **Trình bày:** bar ngang, nhãn "% tiêu cực · sao TB". Danh mục từ 15% trở lên màu đỏ đậm, dưới ngưỡng đỏ nhạt, có vạch dọc "ngưỡng 15%". Bấm một thanh để drill-down (đặt bộ lọc danh mục), bấm nút "← Về tất cả danh mục" để quay lại.
 
 #### [5.6] Thương hiệu bị đánh giá tiêu cực nhiều nhất
 
@@ -863,9 +876,10 @@ M6 tính trên toàn kỳ đã nạp. "7 ngày" được tính tới ngày tin c
   - "đã bán" và rating cuối ngày ;
   - số lần đổi giá, số lần crawl.
 - **Trình bày:** 2 panel.
-  - Panel trên: vùng nhạt = giá thấp nhất – cao nhất trong ngày, đường xám = giá gốc, đường xanh = giá bán đóng cửa, chấm = ngày có đổi giá.
+  - Panel trên: vùng nhạt = giá thấp nhất – cao nhất trong ngày, đường xám = giá gốc, đường xanh = giá bán đóng cửa.
+  - Chấm = ngày có đổi giá: xanh khi giá đóng cửa giảm so với hôm trước, đỏ khi tăng, xám khi đổi trong ngày rồi đóng cửa đúng giá cũ.
   - Panel dưới: cột số bán.
-  - Ngày sale tô nền vàng.
+  - Ngày sale tô nền cam nhạt.
 
 #### [6.6] Nhật ký đổi giá
 
@@ -906,12 +920,13 @@ core/db.py             client ClickHouse (cấu hình từ env / secrets / .env)
 core/sql_catalog.py    parse 6 file SQL -> catalog 43 truy vấn
 core/queries.py        chạy truy vấn (cache 10 phút) + truy vấn meta cho bộ lọc
 core/filters.py        bộ lọc chung, drill-down / drill-through
-core/theme.py          token màu light/dark, template Plotly
+core/theme.py          token màu light/dark, màu theo ý nghĩa (emphasis, sale, quadrant), template Plotly
 core/charts.py         builder biểu đồ (2 panel, bar ngang, đánh dấu ngày sale, ...)
-core/components.py     card, thẻ KPI, bảng định dạng, định dạng số
+core/components.py     CSS, tiêu đề trang, card, thẻ KPI, dòng ý chính, bảng định dạng, mặc định theme sáng
 views/1_..6_*.py       6 trang
+assets/logo*.svg       logo sidebar (đầy đủ / chỉ icon khi thu gọn)
 smoke_test.py          kiểm tra truy vấn + render trang
-.streamlit/config.toml theme + cấu hình server
+.streamlit/config.toml theme sáng / tối, font + cấu hình server
 ```
 
 ## Giải thích thuật ngữ

@@ -1,0 +1,3 @@
+# Secret thật không commit; chỉ commit *.template
+secrets/*.txt
+!secrets/*.template

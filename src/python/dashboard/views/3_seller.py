@@ -17,19 +17,19 @@ with card("3.1", flt, border=False) as df:
     if df is not None:
         r = df.iloc[0]
         c = st.columns(4)
-        kpi(c[0], "Seller hoạt động", fmt_count(r.active_sellers),
+        kpi(c[0], "Seller hoạt động", fmt_count(r.active_sellers), icon="storefront",
             help=f"{fmt_count(r.sellers_with_sales)} seller có doanh thu trong kỳ")
-        kpi(c[1], "Seller official", fmt_pct(r.official_sellers_pct),
+        kpi(c[1], "Seller official", fmt_pct(r.official_sellers_pct), icon="verified",
             help=f"{fmt_count(r.official_sellers)} shop official / chính hãng")
-        kpi(c[2], "Thị phần của official", fmt_pct(r.official_revenue_share_pct),
+        kpi(c[2], "Thị phần của official", fmt_pct(r.official_revenue_share_pct), icon="pie_chart",
             help="% doanh thu của shop official trong tổng doanh thu seller")
-        kpi(c[3], "Rating seller TB", f"{fmt_num(r.avg_seller_rating, 2)} ★", help="Bỏ seller chưa có đánh giá")
+        kpi(c[3], "Rating seller TB", f"{fmt_num(r.avg_seller_rating, 2)} ★", icon="star", help="Bỏ seller chưa có đánh giá")
         c = st.columns(4)
-        kpi(c[0], "Doanh thu trung vị / seller", fmt_vnd(r.median_seller_revenue),
+        kpi(c[0], "Doanh thu trung vị / seller", fmt_vnd(r.median_seller_revenue), icon="payments",
             help="Trung vị (không bị kéo lệch bởi vài seller lớn)")
-        kpi(c[1], "Doanh thu TB / seller có bán", fmt_vnd(r.revenue_per_selling_seller))
-        kpi(c[2], "Sản phẩm TB / seller", fmt_num(r.avg_products_per_seller, 1), help="Số sản phẩm quan sát TB mỗi ngày")
-        kpi(c[3], "Seller có doanh thu", fmt_count(r.sellers_with_sales))
+        kpi(c[1], "Doanh thu TB / seller có bán", fmt_vnd(r.revenue_per_selling_seller), icon="account_balance_wallet")
+        kpi(c[2], "Sản phẩm TB / seller", fmt_num(r.avg_products_per_seller, 1), icon="inventory_2", help="Số sản phẩm quan sát TB mỗi ngày")
+        kpi(c[3], "Seller có doanh thu", fmt_count(r.sellers_with_sales), icon="point_of_sale")
 
 # ---- [3.2] official vs thường | [3.5] độ tập trung
 left, right = st.columns([1.15, 1])
@@ -67,8 +67,8 @@ with right:
         if df is not None:
             r = df.iloc[0]
             c = st.columns(2)
-            kpi(c[0], "Hệ số Gini", fmt_num(r.gini, 3))
-            kpi(c[1], "Số seller xét", fmt_count(r.sellers))
+            kpi(c[0], "Hệ số Gini", fmt_num(r.gini, 3), icon="equalizer")
+            kpi(c[1], "Số seller xét", fmt_count(r.sellers), icon="groups")
             labels = ["Top 1%", "Top 5%", "Top 10%", "Top 20%", "Top 50%"]
             vals = [r.top_1pct_share, r.top_5pct_share, r.top_10pct_share, r.top_20pct_share, r.top_50pct_share]
             d = pd.DataFrame({"group": labels, "share": vals})
@@ -127,9 +127,10 @@ with card("3.6", flt, subtitle="Điểm rủi ro 0–3, mỗi dấu hiệu 1 đi
         d["risk"] = d.risk_score.map(lambda s: flag.get(int(s), str(s)))
         d["badge"] = d.badge.map(lambda b: "✓" if b == "official" else "")
         c = st.columns(3)
+        accent = {3: "critical", 2: "serious", 1: "warning"}
         for col, score in zip(c, (3, 2, 1)):
             n = int((d.risk_score == score).sum())
-            kpi(col, flag[score], f"{n} seller")
+            kpi(col, flag[score], f"{n} seller", accent=accent[score])
         table(d, {
             "risk": ("Rủi ro", "text"), "seller_name": ("Seller", "text"), "badge": ("Official", "text"),
             "reasons": ("Dấu hiệu", "text"), "revenue": ("Doanh thu", "vndc"),

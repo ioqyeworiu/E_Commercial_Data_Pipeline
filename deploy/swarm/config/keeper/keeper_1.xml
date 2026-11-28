@@ -1,0 +1,41 @@
+<!--
+  keeper_1.xml - ClickHouse Keeper node 1 (server_id=1), chạy trên worker slot=1.
+  Mount (Swarm config) vào /etc/clickhouse-keeper/keeper_config.xml -> thay HẲN file cấu hình mặc định,
+  nên phải có đủ logger/listen_host. 3 file keeper_N.xml chỉ khác <server_id> và đường log.
+  Raft 3 node: cần >= 2 node sống để có quorum (chịu mất 1).
+-->
+<clickhouse>
+    <timezone>Asia/Ho_Chi_Minh</timezone>
+    <listen_host>0.0.0.0</listen_host>
+
+    <logger>
+        <level>information</level>
+        <log>/var/log/clickhouse-keeper/clickhouse-keeper.log</log>
+        <errorlog>/var/log/clickhouse-keeper/clickhouse-keeper.err.log</errorlog>
+        <size>100M</size>
+        <count>5</count>
+        <console>1</console>
+    </logger>
+
+    <keeper_server>
+        <tcp_port>9181</tcp_port>
+        <server_id>1</server_id>
+        <log_storage_path>/var/lib/clickhouse/coordination/log</log_storage_path>
+        <snapshot_storage_path>/var/lib/clickhouse/coordination/snapshots</snapshot_storage_path>
+
+        <coordination_settings>
+            <operation_timeout_ms>10000</operation_timeout_ms>
+            <session_timeout_ms>30000</session_timeout_ms>
+            <raft_logs_level>information</raft_logs_level>
+            <!-- giữ ít snapshot/log để đỡ tốn đĩa -->
+            <snapshots_to_keep>3</snapshots_to_keep>
+            <reserved_log_items>100000</reserved_log_items>
+        </coordination_settings>
+
+        <raft_configuration>
+            <server><id>1</id><hostname>keeper-1</hostname><port>9234</port></server>
+            <server><id>2</id><hostname>keeper-2</hostname><port>9234</port></server>
+            <server><id>3</id><hostname>keeper-3</hostname><port>9234</port></server>
+        </raft_configuration>
+    </keeper_server>
+</clickhouse>

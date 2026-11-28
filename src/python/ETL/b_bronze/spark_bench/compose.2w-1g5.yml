@@ -1,0 +1,40 @@
+# Cấu hình P (thử nghiệm song song): 2 worker, mỗi container 1,5 GB, worker cho executor tối đa 1408m (executor 1g + 384m overhead).
+# Áp: docker compose -f docker-compose.yml -f src/python/ETL/b_bronze/spark_bench/compose.2w-1g5.yml up -d --no-deps spark_worker_1 spark_worker_2
+# Trả lại: docker compose up -d --no-deps spark_worker_1 ; docker rm -f spark_worker_2
+services:
+  spark_worker_1:
+    mem_limit: 1536m
+    environment:
+      SPARK_DAEMON_MEMORY: 256m
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-1
+      - --cores
+      - "1"
+      - --memory
+      - "1408m"
+      - --webui-port
+      - "8080"
+      - --work-dir
+      - /opt/spark/work
+      - spark://spark-master:7077
+  spark_worker_2:
+    mem_limit: 1536m
+    environment:
+      SPARK_DAEMON_MEMORY: 256m
+    command:
+      - /opt/spark/bin/spark-class
+      - org.apache.spark.deploy.worker.Worker
+      - --host
+      - spark-worker-2
+      - --cores
+      - "1"
+      - --memory
+      - "1408m"
+      - --webui-port
+      - "8080"
+      - --work-dir
+      - /opt/spark/work
+      - spark://spark-master:7077
