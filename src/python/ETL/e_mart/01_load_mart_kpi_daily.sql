@@ -79,7 +79,12 @@ WITH
             d.sale_event AS j_sale_event,
             d.holiday_name AS j_holiday_name,
             toFloat32(f2.k_products_sales_known / f2.k_products_observed * 100) AS j_coverage_pct,
-            max(f2.k_products_observed) OVER () AS j_max_products,
+            -- mốc so sánh = trung vị số sản phẩm crawl được của 7 ngày có dữ liệu liền TRƯỚC (không tính chính nó).
+            -- Không dùng max cả kỳ: ngày đầu kỳ crawl dồn toàn bộ catalog, sau đó lịch crawl thích ứng giãn ra
+            -- nên số sản phẩm / ngày giảm thật ~15-20% -> so với max thì loại nhầm hầu hết các ngày.
+            -- Ngày đầu tiên: cửa sổ rỗng -> 0, khi đó chỉ còn điều kiện độ phủ quyết định.
+            quantileExact(0.5)(f2.k_products_observed)
+                OVER (ORDER BY f2.k_date_key ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING) AS j_median_products_7d,
             f3.c_changes,
             f3.c_up,
             f3.c_down,
@@ -100,9 +105,9 @@ SELECT
     k_products_sales_known,
     k_products_selling,
     j_coverage_pct,
-    -- ngày đầu/cuối kỳ chỉ crawl được vài trăm sản phẩm ; ngày đầu tiên của đa số sản phẩm chưa có
-    -- mốc để tính units_sold_est -> cả hai loại ngày đều làm số theo ngày thấp giả tạo
-    k_products_observed >= 0.9 * j_max_products AND j_coverage_pct >= 90 AS is_reliable_day,
+    -- ngày đầu/cuối kỳ hoặc ngày crawler gián đoạn chỉ crawl được một phần sản phẩm ; ngày đầu tiên của
+    -- đa số sản phẩm chưa có mốc để tính units_sold_est -> cả hai loại ngày đều làm số theo ngày thấp giả tạo
+    k_products_observed >= 0.8 * j_median_products_7d AND j_coverage_pct >= 90 AS is_reliable_day,
     k_active_brands,
     k_active_sellers,
     k_units,

@@ -2,8 +2,10 @@
 # deploy-compose.yml  -  Docker Swarm stack: Kafka (KRaft x3) + ClickHouse Keeper (x3)
 #                        + ClickHouse (1 shard x 3 replica)
 #
-# Cụm: 1 manager + 3 worker. Mỗi worker (nhãn node slot=1|2|3) chạy đúng 1 kafka,
-# 1 keeper và 1 clickhouse -> mất 1 worker vẫn còn quorum (2/3) cho cả 3 thành phần.
+# Cụm: 3 manager + 3 worker. Chỉ worker chạy dữ liệu: mỗi worker (nhãn node slot=1|2|3)
+# chạy đúng 1 kafka, 1 keeper và 1 clickhouse -> mất 1 worker vẫn còn quorum (2/3).
+# Manager chỉ điều phối Swarm. Chưa có nginx load balancer: ClickHouse mở 8123/9000
+# trực tiếp trên từng worker (xem deploy/swarm/README.md mục "Hướng phát triển").
 #
 # KHÔNG chạy trực tiếp `docker stack deploy -c deploy-compose.yml` vì stack deploy
 # không đọc ${VAR} từ file .env. Dùng scripts/deploy.sh (nạp env/stack.env rồi

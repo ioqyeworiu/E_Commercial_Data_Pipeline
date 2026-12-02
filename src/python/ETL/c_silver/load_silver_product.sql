@@ -20,7 +20,10 @@ FROM
         warranty,
         description,
         observed_at,
-        rank() OVER (PARTITION BY product_sk ORDER BY observed_at DESC) AS ranked
+        -- row_number(), không dùng rank(): 2 dòng bronze cùng SK và cùng observed_at (giây) sẽ cùng hạng 1
+        -- và SK bị chèn 2 lần. idempotency_key (duy nhất ở bronze) phá hòa -> chọn 1 dòng, tất định
+        -- (các dòng hòa có thể khác nhau ở description / category, không nằm trong product_sk).
+        row_number() OVER (PARTITION BY product_sk ORDER BY observed_at DESC, idempotency_key) AS ranked
     FROM bronze_product_snapshot) AS brz_prod_snap
     -- WHERE observed_at >= toDate({date_from:String}) AND observed_at <= toDate({date_to:String})
 LEFT JOIN (SELECT * FROM silver_product WHERE silver_product.is_current = TRUE) AS sil_prod 

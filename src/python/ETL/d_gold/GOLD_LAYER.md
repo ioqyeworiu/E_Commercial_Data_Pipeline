@@ -2,7 +2,9 @@
 
 > **Database:** ClickHouse `ecommercial_warehouse` · **DDL:** [`src/sql_script/clickhouse/ddl/gold_ddl.sql`](src/sql_script/clickhouse/ddl/gold_ddl.sql) · **Loader:** [`src/python/ETL/d_gold/`](src/python/ETL/d_gold/)
 >
-> Cập nhật: 2026-11-14. Các con số về số dòng, dung lượng và thời gian lấy từ lần chạy thử với bộ dữ liệu test khoảng 10 triệu dòng (xem [mục 11](#11-khối-lượng-và-hiệu-năng)). Nếu tài liệu và code lệch nhau thì **code là chuẩn**. Khi sửa DDL hoặc loader của gold, nhớ cập nhật lại file này.
+> Cập nhật: 2026-12-01. Ngày này dựng lại silver → gold sau khi sửa lỗi trùng SK ở silver (loader dimension dùng `row_number()`) và thêm 1.455 snapshot đến muộn vào bộ test (xem `src/python/ETL/f_late_data/LATE_DATA.md`). Số dòng `silver_brand`, `silver_seller` và F1 trong mô tả dimension và trong bảng kiểm tra là số mới. Bảng dung lượng và thời gian vẫn là số đo ngày 2026-11-14.
+>
+> Các con số về số dòng, dung lượng và thời gian lấy từ lần chạy thử với bộ dữ liệu test khoảng 10 triệu dòng (xem [mục 11](#11-khối-lượng-và-hiệu-năng)). Nếu tài liệu và code lệch nhau thì **code là chuẩn**. Khi sửa DDL hoặc loader của gold, nhớ cập nhật lại file này.
 
 ## Mục lục
 
@@ -209,7 +211,7 @@ Ví dụ thật từ dữ liệu test, sản phẩm 1000134 đổi title ngày 3
 ### 5.4 `gold_dim_brand`: thương hiệu
 
 - **Tác dụng:** phân tích theo thương hiệu, sau khi đã **gộp các cách viết khác nhau của cùng một brand** (entity resolution). Ví dụ 'Andeo' và 'andeo' về cùng một brand.
-- **Grain:** 1 `brand_normalized`. Khóa: `brand_key`. Hiện có 3.002 dòng, từ 5.850 dòng `silver_brand`. 721 brand được gộp từ nhiều cách viết.
+- **Grain:** 1 `brand_normalized`. Khóa: `brand_key`. Hiện có 3.002 dòng, từ 5.849 dòng `silver_brand`. 721 brand được gộp từ nhiều cách viết.
 - **Nguồn:** `silver_brand`. Loader: [`03_load_gold_dim_brand.sql`](src/python/ETL/d_gold/03_load_gold_dim_brand.sql).
 - **Cách biến đổi:**
   1. Ở bronze, `normalize_brand()` ([`product_snapshot_norm.py`](src/python/ETL/b_bronze/preprocessing_func/product_snapshot_norm.py)) tạo `brand_normalized`: đổi chữ thường, bỏ dấu, bỏ 'official' / 'chính hãng' / 'flagship store', bỏ khoảng trắng và ký tự đặc biệt.
@@ -231,7 +233,7 @@ Ví dụ thật từ dữ liệu test, sản phẩm 1000134 đổi title ngày 3
 ### 5.5 `gold_dim_seller`: người bán
 
 - **Tác dụng:** phân tích theo người bán, và phân biệt shop official với shop thường.
-- **Grain:** 1 tên seller. Khóa: `seller_key`. Hiện có 7.733 dòng (2.745 seller official), từ 205.706 dòng `silver_seller`.
+- **Grain:** 1 tên seller. Khóa: `seller_key`. Hiện có 7.733 dòng (2.745 seller official), từ 205.655 dòng `silver_seller`.
 - **Nguồn:** `silver_seller`. Loader: [`04_load_gold_dim_seller.sql`](src/python/ETL/d_gold/04_load_gold_dim_seller.sql).
 - **Cách biến đổi:**
   - Silver sinh `seller_sk` = hash(tên, rating, số lượt đánh giá), nên mỗi lần seller có thêm đánh giá lại thành một "seller mới". Gold **`GROUP BY` tên**.
@@ -526,12 +528,12 @@ Chạy bằng lệnh `bash src/sql_script/clickhouse/test_data/run_test_pipeline
 | Kiểm tra | Quy tắc | Kết quả |
 |---|---|---|
 | Toàn vẹn khóa | Mọi `*_key` trong F1 đều có trong dim tương ứng | ✅ 0 khóa thiếu ở cả 5 dim |
-| Đối chiếu số dòng | `silver_snapshot` = F1; `silver_product` = `gold_dim_product` | ✅ 10.000.000 = 10.000.000; 51.479 = 51.479 |
+| Đối chiếu số dòng | `silver_snapshot` = F1; `silver_product` = `gold_dim_product` | ✅ 10.001.455 = 10.001.455; 51.479 = 51.479 |
 | Đọc số lượt đánh giá dạng "tr+" | '(5.6tr+ đánh giá)' phải thành 5.600.000 ở bronze (mục 4b) | ✅ 20/20 giá trị |
 | SCD2 | Số sản phẩm có > 1 version khớp với dữ liệu đã cài (khoảng 3%) | ✅ 1.479 sản phẩm |
-| Gộp brand | Số dòng `gold_dim_brand` = số `brand_normalized` khác nhau | ✅ 5.850 dòng silver → 3.002 |
-| Gộp seller | Số dòng `gold_dim_seller` = số tên seller khác nhau | ✅ 205.706 dòng silver → 7.733 |
-| Gộp review crawl lại | Một review crawl nhiều lần chỉ còn 1 dòng | ✅ 524.389 dòng bronze → 499.990 |
+| Gộp brand | Số dòng `gold_dim_brand` = số `brand_normalized` khác nhau | ✅ 5.849 dòng silver → 3.002 |
+| Gộp seller | Số dòng `gold_dim_seller` = số tên seller khác nhau | ✅ 205.655 dòng silver → 7.733 |
+| Gộp review crawl lại | Một review crawl nhiều lần chỉ còn 1 dòng | ✅ 524.389 dòng bronze → 499.990 (đo với khóa review cũ `(url_id, observed_at)`; từ 2026-11-28 khóa = `sha2(url_id ‖ user_name ‖ comment ‖ star_score ‖ prod_properties)` nên bronze đã loại các lần crawl lại trước khi tới gold) |
 | Hiệu ứng ngày sale | Ngày 10.10 và 11.11 phải bán nhiều hơn ngày thường | ✅ 37,2–37,3 so với 10,1 sản phẩm/ngày (×3,7 ; bộ sinh cài ×4) |
 | Bộ đếm lũy kế không giảm | `sold_eod`, `rating_cnt_eod` của F2 không bao giờ nhỏ hơn ngày trước, dù F1 có lần crawl trống (mục 8b) | ✅ 0 lần giảm ; F1 có 47.780 lần crawl "đã bán" trống |
 | Phát hiện giảm giá ảo | So `is_list_price_inflated` với "đáp án" đã cài trong bộ sinh dữ liệu | ✅ precision 0,97, recall 0,83 |
@@ -702,6 +704,7 @@ ORDER BY f.observed_at;
     - Đánh đổi: nếu Tiki thật sự reset "đã bán" của một sản phẩm về số nhỏ hơn, phần bán sau reset chỉ được tính khi vượt lại mức cũ, tức tính thiếu chứ không tính thừa.
     - Kiểm tra bằng mục 8b của `check_test_pipeline.sql`. Dữ liệu nạp trước bản sửa chỉ cần chạy lại gold 08 → 11 rồi bước `mart`.
     - Chưa áp dụng cho `seller_rate_cnt` của F5 vì dữ liệu test không có lần trống nào ở cột này.
+    - Ngày 2026-11-28 sửa thêm `normalize_sold` (Spark và SQL): `"1k"`, `"2.3k"`, `"1tr"` giờ thành 1.000, 2.300, 1.000.000. Bản cũ chỉ ghép chữ số nên `"1k"` thành 1, làm sold tụt mạnh mỗi khi Tiki chuyển sang hiển thị dạng `k`; running max ở F2 không che được lỗi này vì giá trị sai vẫn khác 0.
 17. **SCD2 không mở lại version cũ.** `silver_product` chỉ giữ một dòng cho mỗi `product_sk`. Nếu sản phẩm đổi title A → B rồi quay lại A, gold vẫn coi B là version hiện tại. Các lần quan sát sau đó trỏ về `product_key` của A, nằm ngoài khoảng `[valid_from, valid_to)` của A. Dữ liệu test không có trường hợp này: mọi dòng F1 đều nằm trong khoảng hiệu lực của version nó trỏ tới, và version ở lần quan sát cuối của mỗi sản phẩm luôn là `is_current`.
 
 ---

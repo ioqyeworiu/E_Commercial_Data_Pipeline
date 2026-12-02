@@ -222,15 +222,15 @@ Raw giữ nguyên chuỗi từ crawler, nên ở đây đo lỗi của **nguồn
 | R06c | product, review | `observed_at` ở tương lai hoặc trước 2020 | validity | 0 / 0 |
 | R06d | product, review | `ingested_at` sớm hơn `observed_at` quá 1 phút (lệch đồng hồ) | consistency | 0 / 0,1 |
 | R06e | product, review | Độ trễ crawl → ClickHouse, phân vị 95 | timeliness | 10 / 60 phút |
-| R07 | product, review | Dòng trùng `idempotency_key`, nội dung giống hệt (Kafka gửi lại; bronze phải loại) | uniqueness | 0 / 1 |
-| R08 | product, review | Va chạm khóa: cùng `idempotency_key` nhưng **nội dung khác**, nên `dropDuplicates` sẽ làm mất dữ liệu | uniqueness | 0 / 0 |
-| R08b | review | Tỉ lệ lần crawl chỉ còn đúng 1 review (dấu hiệu khóa review gộp mất review). Chỉ chạy với `scope = real`. | completeness | 90 / chỉ WARN |
+| R07 | product, review | Dòng trùng `idempotency_key`, nội dung giống hệt (Kafka gửi lại, hoặc crawl lại cùng review; bronze phải loại). Review chỉ so các trường ổn định: `user_name, star_score, comment, status, images_urls, prod_properties` | uniqueness | 0 / 1 |
+| R08 | product, review | Va chạm khóa: cùng `idempotency_key` nhưng **nội dung khác** (review: khác trên các trường ổn định ở R07), nên `dropDuplicates` sẽ làm mất dữ liệu | uniqueness | 0 / 0 |
+| R08b | review | Tỉ lệ lần crawl chỉ còn đúng 1 review. Đây là dấu hiệu của khóa cũ `(url_id, observed_at)` gộp mất review; từ 2026-11-28 là bảo vệ hồi quy cho khóa mới. Chỉ chạy với `scope = real`. | completeness | 90 / chỉ WARN |
 | R09a | review | `status` ngoài 5 nhãn của Tiki | validity | 0 / 0,5 |
 | R09b | review | `status` không khớp `star_score` | consistency | 0 / 1 |
 | R09c | review | `images_urls` không phải mảng JSON | validity | 0 / 0 |
 | R09d | review | `prod_properties` không phải mảng JSON | validity | 0 / 0 |
 | R09e | review | Phần tử ảnh chưa phải URL thuần (tính trên số ảnh) | validity | 0 / chỉ WARN |
-| R10 | product, review | `idempotency_key` tính lại từ `(url_id, observed_at)` phải khớp khóa đã lưu, tức khóa là tất định | integrity | 0 / 0 |
+| R10 | product, review | `idempotency_key` tính lại theo công thức của job phải khớp khóa đã lưu, tức khóa là tất định. Product: `sha2(url_id ‖ observed_at)`. Review (từ 2026-11-28): `sha2(url_id ‖ user_name ‖ comment ‖ star_score ‖ prod_properties)`; review nạp bằng job cũ sẽ FAIL tới khi nạp lại raw | integrity | 0 / 0 |
 
 ¹ Ngưỡng của R03 theo mức quan trọng của cột:
 
@@ -443,7 +443,7 @@ Các FAIL của lần chạy này:
 
 | Check | Kết quả | Nguyên nhân |
 |---|---|---|
-| S01, S04d (`silver_seller` 51, `silver_brand` 1) | SK bị chèn 2 lần | Loader silver dùng `rank() = 1`, bị hòa khi 2 dòng cùng SK và cùng `observed_at`. Nên đổi sang `row_number()`. |
+| S01, S04d (`silver_seller` 51, `silver_brand` 1) | SK bị chèn 2 lần | Loader silver dùng `rank() = 1`, bị hòa khi 2 dòng cùng SK và cùng `observed_at`. **Đã sửa 2026-12-01:** 4 loader dimension dùng `row_number() … ORDER BY observed_at DESC, idempotency_key`. Sau khi dựng lại silver, S01 và S04d đều PASS. |
 | S02a (1.479 sản phẩm) | 2 version cùng `is_current` | Loader `silver_product` chưa có bước đóng version cũ. Gold tự tính lại nên không bị ảnh hưởng. |
 | B10d (6,9%) | Review cũ hơn tài khoản | Lỗi của bộ sinh dữ liệu test. |
 | R01 (review) | 3/29 ngày (09–11/11) chỉ có ~1.000 review, trong khi trung vị là ~20.700/ngày | Bộ sinh dữ liệu test: lượng review những ngày gần cuối thấp. |

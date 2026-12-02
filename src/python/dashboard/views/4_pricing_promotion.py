@@ -7,6 +7,7 @@ import streamlit as st
 from core import charts as C
 from core import filters, theme
 from core.components import card, fmt_num, fmt_pct, missing, page_header, section, table
+from core.queries import sale_events
 
 filters.goto_product_if_requested()   # drill-through từ bảng [4.7]
 page_header(4, "Giá & khuyến mãi")
@@ -107,7 +108,9 @@ with card("4.3", flt, subtitle="Tham gia = sản phẩm ghi giảm ≥ 10% trong
 with card("4.4", flt, subtitle="Tỉ lệ sản phẩm theo kết luận khuyến mãi trong mỗi ngày sale (tổng = 100%). "
                                "Bảng dưới: uplift trung vị = bán ngày sale / bán TB ngày thường.") as df:
     if df is not None:
-        events = sorted(df.sale_event.unique(), key=lambda e: tuple(int(x) for x in e.split(".")[::-1]), reverse=True)
+        # mới nhất trước, theo event_date (sale_events() đã sắp sẵn). Không tách tên kiểu "D.M": có cả 'Black Friday'
+        order = [e for e in sale_events() if e in set(df.sale_event)]
+        events = order + [e for e in df.sale_event.unique() if e not in order]
         verdicts = [v for v in theme.VERDICT_ORDER if v in set(df.discount_verdict)] + \
                    [v for v in df.discount_verdict.unique() if v not in theme.VERDICT_ORDER]
         f = C.fig(height=60 * len(events) + 120)

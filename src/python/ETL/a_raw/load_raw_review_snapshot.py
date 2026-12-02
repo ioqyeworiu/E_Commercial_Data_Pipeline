@@ -2,14 +2,18 @@ from pyspark.sql import SparkSession
 import pyspark.sql.functions as F
 from pyspark.sql.types import StructType, StructField, StringType, IntegerType, FloatType, TimestampType, ArrayType
 
-from python.ETL.a_raw.spark_streaming_listener import CSVStreamingQueryListener
+from spark_streaming_listener import CSVStreamingQueryListener
 
 CLICKHOUSE_URL = "jdbc:clickhouse://clickhouse-server:8123/ecommercial_warehouse"
 CLICKHOUSE_TABLE = "raw_user_review"
 CLICKHOUSE_USER = "clickhouse"
 CLICKHOUSE_PASSWORD = "123456"
 
-idempotency_cols = ["url_id", "observed_at"]
+# Khóa idempotency của review = nội dung ỔN ĐỊNH của review (sửa 2026-11-28).
+# comment_crawler gán MỘT observed_at cho mọi review của một lần crawl trang, nên khóa cũ (url_id, observed_at)
+# làm dropDuplicates chỉ giữ 1 review / lần crawl. Không đưa vào khóa các trường đổi giữa 2 lần crawl
+# (rate_time / use_time là thời gian tương đối, "Đã viết", "Đã nhận", joined_duration) -> crawl lại cùng review ra cùng khóa.
+idempotency_cols = ["url_id", "user_name", "comment", "star_score", "prod_properties"]
 
 user_review_schema = StructType([
     StructField("user_name", StringType(), True),

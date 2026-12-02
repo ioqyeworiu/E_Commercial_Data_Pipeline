@@ -15,6 +15,7 @@
 7. [Kiểm tra chất lượng dữ liệu](#7-kiểm-tra-chất-lượng-dữ-liệu)
 8. [Cách dùng mart khi viết truy vấn](#8-cách-dùng-mart-khi-viết-truy-vấn)
 9. [Lỗi "đã bán" ở gold phát hiện khi dựng mart (đã sửa)](#9-lỗi-đã-bán-ở-gold-phát-hiện-khi-dựng-mart-đã-sửa)
+   - [9b. Cờ `is_reliable_day` loại nhầm ngày (đã sửa 29/11/2026)](#9b-cờ-is_reliable_day-loại-nhầm-ngày-đã-sửa-29112026)
 10. [Hạn chế và lưu ý](#10-hạn-chế-và-lưu-ý)
 11. [Thuật ngữ](#11-thuật-ngữ)
 
@@ -63,7 +64,7 @@ Tổng dung lượng khoảng 130 MiB, trong đó M3 chiếm 67 MiB vì một br
 | Hậu tố `_est` | Ước tính (kế thừa từ gold), không phải số liệu gốc |
 | `NULL` | Chưa biết hoặc không tính được (ví dụ `growth_7d_pct` khi 7 ngày trước bằng 0). `units_sold_est = NULL` của gold được cộng như 0, kèm cột `products_sales_known` để biết bao nhiêu sản phẩm đã có số bán |
 | Member unknown | `brand_is_unknown`, `seller_is_unknown` để lọc. Tên hiển thị là "Không rõ thương hiệu" / "Không rõ người bán". Category trống có `category_level_1 = 'unknown'` |
-| `is_reliable_day` | `false` nếu ngày đó crawl được < 90% số sản phẩm của ngày đông nhất, hoặc < 90% sản phẩm có `units_sold_est`. Tính ở M1, chép sang M2–M5. **Mọi truy vấn dashboard theo ngày lọc cờ này** |
+| `is_reliable_day` | `false` nếu ngày đó crawl được < 80% **trung vị số sản phẩm của 7 ngày có dữ liệu liền trước**, hoặc < 90% sản phẩm có `units_sold_est`. Tính ở M1, chép sang M2–M5. **Mọi truy vấn dashboard theo ngày lọc cờ này**. Trước 29/11/2026 quy tắc so với ngày đông nhất cả kỳ ([mục 9b](#9b-cờ-is_reliable_day-loại-nhầm-ngày-đã-sửa-29112026)) |
 | Phân khúc | Hàm `mart_price_band(giá)` và `mart_discount_band(% giảm)` trong `mart_ddl.sql`, dùng chung cho M5, M6, M7 để các dashboard khớp nhau. Nhãn có tiền tố số (`'1. < 100k'`) để sắp theo chữ cũng đúng thứ tự |
 
 **Phân khúc giá** (`mart_price_band`, theo giá bán): `0. không rõ giá` (= 0) · `1. < 100k` · `2. 100k-300k` · `3. 300k-1tr` · `4. 1tr-3tr` · `5. 3tr-10tr` · `6. >= 10tr`.
@@ -183,7 +184,7 @@ Sản phẩm được gán vào nhóm theo khóa **cuối ngày** của F2. Đ�
   1. Gom F2 (`FINAL`) theo `date_key` thành [bộ measure chung](#4-bộ-measure-dùng-chung-của-m1m4), cộng thêm `uniqExact` brand và seller (bỏ khóa unknown).
   2. Gom F3 (`FINAL`) theo `date_key`, chỉ lấy dòng có giá cũ và giá mới > 0: đếm số lần đổi giá, tăng, giảm, nghi giảm giá ảo.
   3. `INNER JOIN gold_dim_date` để lấy thứ, cuối tuần, ngày lễ, ngày sale. `LEFT JOIN` kết quả F3 (ngày không đổi giá ra 0).
-  4. Tính `sales_coverage_pct`, rồi `max(products_observed) OVER ()` để so mỗi ngày với ngày đông nhất, ra `is_reliable_day`.
+  4. Tính `sales_coverage_pct`, rồi `quantileExact(0.5)(products_observed) OVER (ORDER BY date_key ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING)` để so mỗi ngày với trung vị 7 ngày liền trước (không tính chính nó), ra `is_reliable_day`. Ngày đầu tiên có cửa sổ rỗng (trung vị = 0) nên chỉ điều kiện độ phủ quyết định. Ngày đó luôn bị loại, vì chưa sản phẩm nào có mốc để tính số bán.
   5. Ghi vào bảng stage rồi `REPLACE PARTITION`.
 
 | Cột | Kiểu | Loại | Mô tả / cách tính |
@@ -197,7 +198,7 @@ Sản phẩm được gán vào nhóm theo khóa **cuối ngày** của F2. Đ�
 | `holiday_name` | LowCardinality(String) | thuộc tính | Tên ngày lễ hoặc `''` |
 | *17 cột measure chung* | | | Xem [mục 4](#4-bộ-measure-dùng-chung-của-m1m4) |
 | `sales_coverage_pct` | Float32 | non-additive | `products_sales_known / products_observed * 100` |
-| `is_reliable_day` | Bool | cờ | `products_observed >= 0,9 × max(products_observed)` **và** `sales_coverage_pct >= 90` |
+| `is_reliable_day` | Bool | cờ | `products_observed >= 0,8 × trung vị products_observed của 7 ngày liền trước` **và** `sales_coverage_pct >= 90` |
 | `active_brands` | UInt32 | non-additive | Số brand khác nhau có sản phẩm được crawl trong ngày, không tính unknown |
 | `active_sellers` | UInt32 | non-additive | Số seller khác nhau, không tính unknown |
 | `updated_at` | DateTime | | Thời điểm nạp |
@@ -581,12 +582,12 @@ Nội dung kiểm tra nằm trong [`check_mart.sql`](src/sql_script/clickhouse/t
 
 | Kiểm tra | Quy tắc | Kết quả |
 |---|---|---|
-| Đối chiếu với gold | Doanh thu, số bán, sản phẩm-ngày của M1–M6 = F2 | ✅ 30.273.539.037.174 ₫ · 19.868.597 · 1.750.985 ở cả 6 mart |
+| Đối chiếu với gold | Doanh thu, số bán, sản phẩm-ngày của M1–M6 = F2 | ✅ 30.273.539.037.174 ₫ · 19.868.597 · 1.750.985 ở cả 6 mart. Đo lại 2026-12-01, sau khi bộ test có thêm 1.455 snapshot đến muộn: ✅ 30.273.538.823.507 ₫ · 19.868.597 · 1.750.985. Doanh thu lệch −213.667 ₫ vì `revenue_est` = số bán × giá bán **trung bình** trong ngày, và snapshot mới làm đổi giá trung bình của vài sản phẩm-ngày (16 ngày). Số bán, số sản phẩm-ngày và số lần đổi giá không đổi. |
 | Đối chiếu đổi giá | `price_changes` của M1, M2, M3, M4, M6 = số dòng F3 có giá > 0 | ✅ 405.782 |
 | Đối chiếu review | M8 = F4 ; M6 = F4 trừ review chưa gắn sản phẩm | ✅ 499.990 ; 499.990 + 0 |
 | Grain không trùng | Số dòng = số khóa grain khác nhau | ✅ 8/8 mart |
 | Idempotent | Chạy loader 2 lần liên tiếp | ✅ số dòng không đổi, không còn bảng `__stage` |
-| Ngày tin cậy | Các ngày bị loại có lý do rõ ràng | ✅ 07/10, 08/10, 12/11 |
+| Ngày tin cậy | Các ngày bị loại có lý do rõ ràng | ✅ 07/10, 08/10, 12/11 (chạy lại với quy tắc trung vị 7 ngày ngày 29/11: vẫn đúng 3 ngày này) |
 | ABC | A ≈ 80%, B ≈ 15%, C ≈ 5% doanh thu | ✅ 80,0% · 15,0% · 5,0% |
 | Phát hiện giảm giá ảo 11.11 | So với "đáp án" của bộ sinh dữ liệu (`cityHash64(p, 'fake') % 100 < 10`) | ✅ M7: precision 1,000, recall 1,000 (5.057/5.057). Cờ F3 của gold: precision 0,989, recall 0,826 |
 
@@ -684,6 +685,40 @@ Lỗi gây ra hai loại nhiễu:
 
 ---
 
+## 9b. Cờ `is_reliable_day` loại nhầm ngày (đã sửa 29/11/2026)
+
+**Quy tắc cũ:** `products_observed >= 0,9 × max(products_observed) OVER ()`, tức là so mỗi ngày với ngày đông nhất **của cả kỳ**.
+
+**Lỗi.** Load test 10 triệu snapshot ([`benchmark/README.md`](benchmark/README.md) mục 5.7) dùng lịch crawl thích ứng giống `crawl_state`:
+- ngày đầu kỳ crawl toàn bộ catalog (01/9: 107.226 sản phẩm);
+- sau đó khoảng cách crawl giãn tới 96 giờ cho sản phẩm không đổi, nên ngày thường chỉ còn 85–97 nghìn sản phẩm.
+
+Hệ quả:
+- Cực đại cả kỳ rơi vào ngày đầu, nên **73/88 ngày bị loại**, gồm cả ngày sale 9.9 và 10.10. Các ngày bị loại vẫn có độ phủ số bán 99,9%.
+- Trên dashboard, [1.2] chỉ còn 9/16 ngày và [1.6] chỉ còn 5/7 thứ.
+- Dữ liệu test (50.000 sản phẩm, ngày nào cũng crawl đủ) không lộ lỗi này.
+- Catalog tăng dần (sản phẩm mới lên sàn) cũng gây lỗi tương tự theo chiều ngược lại: ngày đầu kỳ bị so với ngày cuối, khi catalog đã đông hơn.
+
+**Quy tắc mới:** `products_observed >= 0,8 × trung vị products_observed của 7 ngày có dữ liệu liền trước` **và** `sales_coverage_pct >= 90`.
+- **Trung vị:** một ngày hỏng trong cửa sổ không kéo mốc xuống.
+- **Ngày liền trước, không tính chính nó:** mốc thích ứng theo lịch crawl và quy mô catalog hiện tại.
+- **0,8:** sau ngày đầu, số sản phẩm / ngày giảm thật xuống còn 84–89% trung vị (lịch crawl giãn ra), nên ngưỡng 0,9 vẫn loại nhầm 4 ngày 04–07/9. Ngày crawler chỉ crawl được vài trăm sản phẩm (12/11 trên dữ liệu test: 486 / 50.000) vẫn bị loại.
+
+| Dữ liệu | Quy tắc cũ (ngày tin cậy) | Quy tắc mới | Ngày bị loại (quy tắc mới) |
+|---|---|---|---|
+| Test `ecommercial_warehouse` (37 ngày) | 34 | 34 | 07/10 (độ phủ 0%), 08/10 (độ phủ 1%), 12/11 (486 sản phẩm) |
+| Benchmark 10M `bench_warehouse` (88 ngày) | 15 | 86 | 01/9 (độ phủ 0%), 02/9 (độ phủ 78%) |
+
+**Giới hạn.**
+- Trên benchmark, crawler ngừng 10 giờ ngày 18/10 (01–11 giờ không có lần crawl nào).
+  - Các lần crawl bị lỡ dồn vào 11–13 giờ cùng ngày, nên số sản phẩm của ngày vẫn bằng 93% trung vị, và ngày đó **không** bị loại.
+  - Điều này chấp nhận được. Số bán lấy từ chênh lệch bộ đếm lũy kế, nên phần bán bị lỡ được tính dồn vào lần crawl kế tiếp, không mất.
+  - Cờ chỉ bắt được những ngày mà phần lớn sản phẩm **không được crawl lại trong ngày**.
+
+**Chạy lại sau khi sửa:** loader `01` rồi `02`–`08` (M2–M5 chép cờ từ M1, M6 lấy `as_of_date` từ M1). Lệnh: `run_test_pipeline.sh mart check`.
+
+---
+
 ## 10. Hạn chế và lưu ý
 
 1. **M6 và M8 tính trên toàn kỳ**, không theo `date_from` / `date_to` của dashboard. M6 tính toàn kỳ vì xếp hạng ABC và hồ sơ sản phẩm cần cả kỳ. M8 tính toàn kỳ vì ngày viết review chỉ là ước tính và trải từ 2019.
@@ -703,7 +738,7 @@ Lỗi gây ra hai loại nhiễu:
 | **Data mart** | Bảng dựng sẵn cho một nhóm câu hỏi / dashboard cụ thể, đã join và gộp từ kho dữ liệu (gold) |
 | **Data lineage** | Dữ liệu của một bảng được tạo ra từ những bảng nào, qua bước nào |
 | **Thành phần cộng được** | Lưu tử số và mẫu số (`rating_sum`, `rated_products`) thay vì tỉ lệ, để gộp lên cấp cao hơn mà vẫn đúng |
-| **Ngày tin cậy** (`is_reliable_day`) | Ngày crawl đủ sản phẩm và đã tính được số bán cho hầu hết sản phẩm |
+| **Ngày tin cậy** (`is_reliable_day`) | Ngày crawl đủ sản phẩm (≥ 80% trung vị 7 ngày trước) và đã tính được số bán cho hầu hết sản phẩm |
 | **`as_of_date`** | Ngày chốt số liệu của M6: ngày tin cậy cuối cùng |
 | **Baseline** | Các ngày thường trong 30 ngày trước ngày sale, dùng làm mốc so sánh giá và số bán |
 | **Uplift** | Số bán ngày sale chia cho số bán TB ngày thường |

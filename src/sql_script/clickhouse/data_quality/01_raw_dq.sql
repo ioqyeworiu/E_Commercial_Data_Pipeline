@@ -385,9 +385,11 @@ FROM (
                any(toInt64OrZero(url_id)), any(dq_ts(observed_at)), count(),
                min(content_hash), max(content_hash)
         FROM (
+            -- Review: chỉ băm các trường ỔN ĐỊNH giữa 2 lần crawl. rated_at / use_time là thời gian tương đối,
+            -- joined_duration / reviewed / thank_received đổi theo thời gian -> crawl lại cùng review không
+            -- phải va chạm khóa (sửa 2026-11-28 cùng với khóa mới của job raw review).
             SELECT idempotency_key, url_id, observed_at,
-                   cityHash64(user_name, joined_duration, reviewed, thank_received, star_score, comment, status,
-                              images_urls, rated_at, use_time, prod_properties) AS content_hash
+                   cityHash64(user_name, star_score, comment, status, images_urls, prod_properties) AS content_hash
             FROM raw_user_review
         )
         GROUP BY 2
@@ -399,12 +401,17 @@ ARRAY JOIN [
         concat(toString(exact_keys), ' khóa bị lặp ; nhiều nhất ', toString(max_copies),
                ' bản / khóa ; raw là append-only nên được phép có, nhưng bronze phải loại hết (B01)')),
     ('R08', 'Va chạm khóa: cùng idempotency_key nhưng nội dung khác', conflict_rows, 0, 0, s_conflict,
-        concat(toString(conflict_keys), ' khóa ; khóa = sha2(url_id, observed_at) không đủ phân biệt bản ghi'))
+        concat(toString(conflict_keys), ' khóa ; khóa = ',
+               if(tbl = 'raw_user_review', 'sha2(url_id, user_name, comment, star_score, prod_properties)',
+                  'sha2(url_id, observed_at)'),
+               ' không đủ phân biệt bản ghi'))
 ] AS c;
 
--- R08b. comment_crawler gán CÙNG observed_at cho mọi review của 1 lần crawl trang, trong khi
--- idempotency_key của review = sha2(url_id, observed_at). Spark loại trùng theo khóa này TRƯỚC khi ghi raw,
--- nên các review bị gộp nhầm không còn để R08 thấy. Dấu vết còn lại: mọi lần crawl chỉ còn đúng 1 review.
+-- R08b. comment_crawler gán CÙNG observed_at cho mọi review của 1 lần crawl trang. Trước 2026-11-28
+-- idempotency_key của review = sha2(url_id, observed_at), Spark loại trùng theo khóa này TRƯỚC khi ghi raw,
+-- nên các review bị gộp nhầm không còn để R08 thấy. Dấu vết duy nhất: mọi lần crawl chỉ còn đúng 1 review.
+-- Từ khi khóa = sha2(url_id, user_name, comment, star_score, prod_properties), check này là BẢO VỆ HỒI QUY:
+-- nếu khóa quay lại dạng cũ thì tỉ lệ vọt lên ~100% (dữ liệu thật trung bình ~5,5 review / lần crawl).
 -- Chỉ xét dữ liệu thật: bộ sinh test cho mỗi review 1 observed_at riêng, nên không phản ánh hành vi crawler.
 -- WARN (không FAIL) vì sản phẩm ít review cũng có thể chỉ có 1 review ; cần >= 5 lần crawl mới kết luận.
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
@@ -473,13 +480,18 @@ ARRAY JOIN [
 
 
 -- ---------------------------------------------------------------- R10 idempotency_key tất định
--- Spark: idempotency_key = sha2(concat_ws('\u0001', url_id, observed_at), 256) trên giá trị đã trim.
+-- Spark, trên giá trị đã trim (NULL -> '<NULL>'):
+--   sản phẩm: idempotency_key = sha2(concat_ws('\u0001', url_id, observed_at), 256)
+--   review  : idempotency_key = sha2(concat_ws('\u0001', url_id, user_name, comment, star_score, prod_properties), 256)
+--             (từ 2026-11-28 ; review nạp bằng job cũ dùng khóa (url_id, observed_at) nên sẽ lệch tới khi nạp lại raw)
 -- Tính lại ở đây và so với khóa đã lưu. Lệch nghĩa là cách sinh khóa đã đổi giữa các phiên bản job
 -- (hoặc khóa sinh từ dữ liệu khác dữ liệu được lưu) -> lần đọc lại Kafka sẽ ra khóa mới và lọt bản trùng.
+-- Giới hạn: trường NULL ở Spark được băm thành '<NULL>' nhưng lưu thành '' (cột String không Nullable), nên
+-- message thiếu hẳn một trường sẽ lệch ; crawler luôn gửi đủ khóa JSON nên trường hợp này hiếm.
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
-    {run_id:String}, 'raw', tbl, 'R10', 'idempotency_key tính lại từ (url_id, observed_at) không khớp khóa đã lưu',
+    {run_id:String}, 'raw', tbl, 'R10', 'idempotency_key tính lại theo công thức của job không khớp khóa đã lưu',
     'integrity', 'idempotency_key', scope, count() AS total, countIf(recomputed != stored) AS failed,
     dq_pct(failed, total), '%', 0, 0,
     anyIf(concat(url_id, ' @ ', observed_at), recomputed != stored),
@@ -491,7 +503,8 @@ FROM (
     FROM raw_product_snapshot
     UNION ALL
     SELECT 'raw_user_review', dq_scope(toInt64OrZero(url_id)), url_id, observed_at,
-           lower(idempotency_key), lower(hex(SHA256(concat(url_id, '\x01', observed_at))))
+           lower(idempotency_key),
+           lower(hex(SHA256(concat(url_id, '\x01', user_name, '\x01', comment, '\x01', star_score, '\x01', prod_properties))))
     FROM raw_user_review
 )
 GROUP BY tbl, scope;

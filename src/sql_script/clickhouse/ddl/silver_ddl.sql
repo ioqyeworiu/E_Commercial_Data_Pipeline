@@ -39,7 +39,7 @@ CREATE TABLE silver_brand(
     name String,                     -- tên gốc dùng để hiển thị
     brand_normalized String,         -- khóa chuẩn hóa, dùng để gộp và sinh brand_sk
     brand_origin String,
-    name_alias String,
+    -- name_alias String,               -- tên brand gần nhất (MinHash LSH), = name nếu không có; điền bởi c_silver/entity_resolution/load_silver_name_alias.sql
     valid_from DATETIME('Asia/Ho_Chi_Minh') DEFAULT now(),
     valid_to DATETIME('Asia/Ho_Chi_Minh') DEFAULT NULL,
     is_current BOOLEAN DEFAULT TRUE,
@@ -53,6 +53,7 @@ ORDER BY (name);
 CREATE TABLE silver_seller(
     seller_sk String,
     name String,
+    name_alias String,               -- tên seller gần nhất (MinHash LSH), = name nếu không có; điền bởi c_silver/entity_resolution/load_silver_name_alias.sql
     seller_rate Float32,
     seller_rate_cnt Int64,
     valid_from DATETIME('Asia/Ho_Chi_Minh') DEFAULT now(),
@@ -62,6 +63,11 @@ CREATE TABLE silver_seller(
 )
 ENGINE MergeTree
 ORDER BY (name);
+
+-- Migration cho bảng silver_seller đã tạo trước đó (load_silver_name_alias.sql cũng tự chạy câu này):
+-- ALTER TABLE silver_seller ADD COLUMN IF NOT EXISTS name_alias String AFTER name;
+-- Các bảng phụ của entity resolution (silver_er_input, silver_name_alias, silver_name_alias_join),
+-- UDF er_* và view silver_er_nearest được tạo trong src/python/ETL/c_silver/entity_resolution/load_silver_name_alias.sql
 
 
 

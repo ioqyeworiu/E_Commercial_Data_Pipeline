@@ -1,7 +1,8 @@
 -- =====================================================================================
 -- Sinh dữ liệu TEST cho raw_user_review
 --   500.000 review trên các sản phẩm test (url_id 1.000.000 -> 1.049.999, sản phẩm nhỏ có nhiều review hơn)
---   + 25.000 lần crawl lại (cùng review, observed_at sau 3 ngày) -> gold_fact_review phải gộp lại
+--   + 25.000 lần crawl lại (cùng review, observed_at sau 3 ngày) -> cùng idempotency_key, bronze loại
+--   (vài review khác nhau trùng cả tên người dùng, comment, sao và thuộc tính cũng bị gộp, giống dữ liệu thật)
 -- Định dạng giống crawler thật: 'Đã tham gia 7 năm', '27 Đánh giá', '0 Lượt cảm ơn',
 -- 'Đánh giá vào 4 năm trước', 'Đã dùng 2 tháng', '["Màu: Xanh đen"]', images_urls dạng JSON.
 -- Chạy sau generate_raw_product_snapshot.sql.
@@ -83,10 +84,13 @@ FROM (
         multiIf(pv < 40, '[]',
                 pv < 70, concat('["Màu: ', colors[1 + cityHash64(r, 'pc') % 7], '"]'),
                 concat('["Màu: ', colors[1 + cityHash64(r, 'pc') % 7], '","Size: ', sizes[1 + cityHash64(r, 'ps') % 6], '"]')) AS props_raw,
-        -- micro giây = r -> (url_id, observed_at) không bao giờ trùng giữa 2 review khác nhau
         concat(formatDateTime(t, '%Y-%m-%dT%H:%i:%S'), '.', leftPad(toString(r % 1000000), 6, '0'), '+07:00') AS observed_at_raw,
         t + toIntervalSecond(5 + cityHash64(r, recrawl, 'lag') % 115) AS ingested_at_raw,
-        lower(hex(SHA256(concat(url_id_str, '\x01', observed_at_raw)))) AS idempotency_key_raw
+        -- Cùng công thức với load_raw_review_snapshot.py (sửa 2026-11-28):
+        -- sha2(url_id ‖ user_name ‖ comment ‖ star_score ‖ prod_properties), phân cách \x01.
+        -- Lần crawl lại có cùng 5 trường này -> cùng khóa -> bronze loại.
+        lower(hex(SHA256(concat(url_id_str, '\x01', user_name_raw, '\x01', comment_raw, '\x01', star_raw,
+                                '\x01', props_raw)))) AS idempotency_key_raw
     FROM (
         SELECT number AS r, 0 AS recrawl FROM numbers(500000)
         UNION ALL

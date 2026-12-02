@@ -72,7 +72,7 @@ CREATE TABLE IF NOT EXISTS mart_kpi_daily(
     products_sales_known UInt32,              -- số sản phẩm có units_sold_est (không NULL)
     products_selling UInt32,                  -- units_sold_est > 0
     sales_coverage_pct Float32,               -- products_sales_known / products_observed * 100
-    is_reliable_day Bool,                     -- products_observed >= 90% ngày đông nhất VÀ sales_coverage_pct >= 90
+    is_reliable_day Bool,                     -- products_observed >= 80% trung vị 7 ngày liền trước VÀ sales_coverage_pct >= 90
     active_brands UInt32,                     -- không tính member unknown
     active_sellers UInt32,                    -- không tính member unknown
     units_sold_est UInt64,

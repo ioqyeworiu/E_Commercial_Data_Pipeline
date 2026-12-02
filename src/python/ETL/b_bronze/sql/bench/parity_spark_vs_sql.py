@@ -42,7 +42,8 @@ CASES = [
       "20% ", "\t-30%\n", "100%", "-0%", "0,5%", "20\u000b%"]),
     ("normalize_sold", lambda c: P.normalize_sold(c).cast("int"),
      "bronze_normalize_sold(s)", "int",
-     ["1.234", "Đã bán 56", "", "abc", "0", "Đã bán 5k+", "2147483647", " 12 "]),
+     ["1.234", "Đã bán 56", "", "abc", "0", "Đã bán 5k+", "2147483647", " 12 ",
+      "1k", "1.2k", "1,2k", "10k+", "2.3K", "1tr", "1,5 triệu", "3 nghìn", "1.0005k", "Đã bán 1k", "12k5"]),
     ("normalize_title", lambda c: F.coalesce(P.normalize_title(c, lower=True).cast("string"), F.lit("")),
      "ifNull(bronze_normalize_title(s), '')", "str",
      ["Áo Thun Nam 😀 Cotton!!", "  Bình   giữ nhiệt​ 500ml  ", "Sữa rửa mặt (Cetaphil) 125ml – chính hãng",

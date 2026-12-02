@@ -62,9 +62,7 @@ CREATE OR REPLACE FUNCTION bronze_normalize_discount AS (s) ->
         replaceRegexpAll(s, '[\\t\\n\\x0B\\f\\r ]+', ''),
         '^([-+]?\\d+(?:[.,]\\d+)?)%?[\\x{85}\\x{2028}\\x{2029}]?$'))), 0.));
 
--- normalize_sold: '1.234' / 'Đã bán 56' -> 1234 / 56 ; NULL / rỗng / không có chữ số -> 0
-CREATE OR REPLACE FUNCTION bronze_normalize_sold AS (s) ->
-    ifNull(toInt32OrNull(replaceRegexpAll(s, '[^0-9]', '')), 0);
+-- normalize_sold: định nghĩa ở dưới, sau bronze_rating_count_text (dùng chung quy tắc hậu tố k / tr).
 
 -- normalize_title(lower=True): bỏ ký tự vô hình, ký tự đặc biệt / emoji (giữ chữ, số, khoảng trắng, - & + % . /),
 -- gộp khoảng trắng, trim, chữ thường ; rỗng -> NULL
@@ -116,6 +114,16 @@ CREATE OR REPLACE FUNCTION bronze_rating_count_text AS (s) ->
 -- normalize_rating_count: '56 đánh giá' -> 56 ; '(9.9k+ đánh giá)' -> 9900 ; '(5.6tr+ đánh giá)' -> 5600000 ; NULL / rỗng -> 0
 -- Thứ tự ưu tiên giống Python: hậu tố triệu ('tr', khớp cả 'triệu') -> hậu tố nghìn (k|nghìn|ngàn) -> ghép mọi chữ số.
 CREATE OR REPLACE FUNCTION bronze_normalize_rating_count AS (s) ->
+    ifNull(bronze_double_to_int32(coalesce(
+        bronze_round_half_up(bronze_parse_decimal(extract(bronze_rating_count_text(s), '(\\d+(?:[.,]\\d+)?)tr')) * 1000000),
+        bronze_round_half_up(bronze_parse_decimal(extract(bronze_rating_count_text(s), '(\\d+(?:[.,]\\d+)?)(?:k|nghìn|ngàn)')) * 1000),
+        toFloat64OrNull(replaceRegexpAll(bronze_rating_count_text(s), '[^0-9]', '')),
+        0.)), 0);
+
+-- normalize_sold: '1.234' / 'Đã bán 56' -> 1234 / 56 ; '1k' / '1.2k' / '10k+' -> 1000 / 1200 / 10000 ;
+-- '1tr' -> 1000000 ; NULL / rỗng / không có chữ số -> 0.  Cùng quy tắc với bronze_normalize_rating_count.
+-- (Sửa 2026-11-28: bản cũ chỉ ghép chữ số nên '1k' thành 1, '2.3k' thành 23.)
+CREATE OR REPLACE FUNCTION bronze_normalize_sold AS (s) ->
     ifNull(bronze_double_to_int32(coalesce(
         bronze_round_half_up(bronze_parse_decimal(extract(bronze_rating_count_text(s), '(\\d+(?:[.,]\\d+)?)tr')) * 1000000),
         bronze_round_half_up(bronze_parse_decimal(extract(bronze_rating_count_text(s), '(\\d+(?:[.,]\\d+)?)(?:k|nghìn|ngàn)')) * 1000),
@@ -184,3 +192,19 @@ CREATE OR REPLACE FUNCTION bronze_clean_prod_properties AS (s) ->
     nullIf(arrayStringConcat(
         arrayDistinct(arrayMap(_prop -> bronze_fix_prod_property(_prop), JSONExtract(s, 'Array(Nullable(String))'))),
         ', '), '');
+
+
+-- ---------------------------------------------------------------- dữ liệu đến muộn (sql/daily, f_late_data)
+-- Hai hàm này KHÔNG dịch từ Python. Chúng chia raw thành 2 luồng không giao nhau:
+--   loader bronze theo ngày (b_bronze/sql/daily) nạp dòng KHÔNG muộn,
+--   f_late_data nạp dòng muộn.
+
+-- Ngày quan sát: đọc observed_at giống hệt cột observed_at của bronze (chuỗi không có offset hiểu là UTC),
+-- rồi lấy ngày theo giờ Việt Nam. Không đọc được -> NULL.
+CREATE OR REPLACE FUNCTION bronze_observed_date AS (observed_at) ->
+    toDate(parseDateTimeBestEffortOrNull(observed_at, 'UTC'), 'Asia/Ho_Chi_Minh');
+
+-- Dòng đến muộn: ngày ClickHouse nhận dòng (toDate(ingested_at), ingested_at là giờ Việt Nam) sau ngày quan sát.
+-- observed_at không đọc được -> 0 (không tính là muộn, đi luồng theo ngày).
+CREATE OR REPLACE FUNCTION bronze_is_late AS (observed_at, ingested_at) ->
+    ifNull(toDate(ingested_at) > bronze_observed_date(observed_at), 0);

@@ -168,7 +168,7 @@ Tiki.vn ─► crawler ─► Kafka ─► raw ─► bronze ─► silver ─�
   - Gold tính `units_sold_est` = phần tăng của "đã bán" so với ngày quan sát trước. Gold lấy giá trị lớn nhất tính tới thời điểm đó, nên một lần crawl bị trống không làm số tụt về 0.
   - `revenue_est` = `units_sold_est × giá bán trung bình trong ngày`.
   - Ngày đầu tiên của mỗi sản phẩm chưa có số bán (`NULL`).
-- **Chỉ tính ngày tin cậy.** Mọi biểu đồ theo ngày đều lọc `is_reliable_day`. Một ngày bị loại khi crawl được dưới 90% số sản phẩm của ngày đông nhất, hoặc dưới 90% sản phẩm có số bán. Trên dữ liệu test, các ngày bị loại là 07/10, 08/10 và 12/11.
+- **Chỉ tính ngày tin cậy.** Mọi biểu đồ theo ngày đều lọc `is_reliable_day`. Một ngày bị loại khi crawl được dưới 80% trung vị số sản phẩm của 7 ngày liền trước, hoặc dưới 90% sản phẩm có số bán. Các ngày bị loại là 07/10, 08/10 và 12/11 trên dữ liệu test, và 01/9, 02/9 trên benchmark 10M (MART_LAYER.md mục 9b).
 - **Kỳ so sánh** là cùng số ngày lịch, liền trước `date_from`.
   - Tăng trưởng so sánh **trung bình / ngày tin cậy** của hai kỳ, để kỳ trước thiếu ngày (đầu dữ liệu) không làm % bị phóng đại.
   - Kỳ trước không có ngày nào thì ô tăng trưởng để trống.
@@ -1165,7 +1165,7 @@ Phần này giải thích các khái niệm phân tích nằm phía sau các ch�
 
 #### Ngày tin cậy
 
-- **Là gì:** cờ chất lượng dữ liệu của từng ngày. Một ngày không tin cậy nếu crawler thu được dưới 90% số sản phẩm của ngày đông nhất, hoặc dưới 90% sản phẩm tính được số bán. Đây thường là ngày đầu hoặc cuối đợt crawl, hoặc ngày crawler bị gián đoạn.
+- **Là gì:** cờ chất lượng dữ liệu của từng ngày. Một ngày không tin cậy nếu crawler thu được dưới 80% trung vị số sản phẩm của 7 ngày liền trước, hoặc dưới 90% sản phẩm tính được số bán. Mốc so sánh là trung vị của các ngày gần đó, không phải ngày đông nhất cả kỳ, vì lịch crawl thích ứng làm số sản phẩm / ngày dao động thật. Đây thường là ngày đầu hoặc cuối đợt crawl, hoặc ngày crawler bị gián đoạn.
 - **Tác dụng:** mọi biểu đồ theo ngày bỏ các ngày này. Nếu giữ lại, một ngày chỉ crawl được 1% sản phẩm sẽ trông như doanh thu giảm 99%.
 
 #### SCD Type 2 (Slowly Changing Dimension, loại 2)

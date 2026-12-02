@@ -1,7 +1,8 @@
 -- F4. 1 dòng / review. Đọc bronze_user_review vì silver_review chưa được triển khai.
 -- Nguồn không có review_id -> review_key = hash(url_id, user_name, prod_properties, comment).
--- idempotency_key của bronze = hash(url_id, observed_at) nên cùng 1 review crawl 2 lần sẽ có 2 key khác nhau ;
--- review_key ở đây gộp được các lần crawl đó (giữ lần quan sát mới nhất).
+-- Từ 2026-11-28 idempotency_key của review = sha2(url_id, user_name, comment, star_score, prod_properties), nên
+-- bronze đã loại phần lớn các lần crawl lại. review_key ở đây vẫn gộp thêm (giữ lần quan sát mới nhất) để
+-- an toàn với dữ liệu nạp bằng khóa cũ hash(url_id, observed_at).
 INSERT INTO gold_fact_review (
     review_key,
     product_id,

@@ -152,7 +152,7 @@ ARRAY JOIN [
     ('price',            f_price,            0, 0.1, s_price,            'normalize_price'),
     ('sell_price',       f_sell_price,       0, 0.1, s_sell_price,       'normalize_price ; "Liên hệ" / trống -> 0'),
     ('discount',         f_discount,         0, 0.1, s_discount,         'normalize_discount'),
-    ('sold',             f_sold,             0, 0.1, s_sold,             'normalize_sold chỉ ghép chữ số: "1k" thành 1'),
+    ('sold',             f_sold,             0, 0.1, s_sold,             'normalize_sold (hiểu hậu tố k / tr từ 2026-11-28)'),
     ('product_rate',     f_product_rate,     0, 0.1, s_product_rate,     'normalize_rating'),
     ('product_rate_cnt', f_product_rate_cnt, 0, 0.1, s_product_rate_cnt, 'normalize_rating_count'),
     ('seller_rate',      f_seller_rate,      0, 0.1, s_seller_rate,      'normalize_rating'),

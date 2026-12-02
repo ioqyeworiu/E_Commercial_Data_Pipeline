@@ -32,7 +32,7 @@ cmd="${1:-deploy}"
 for f in secrets/clickhouse_admin_username.txt secrets/clickhouse_admin_password.txt; do
   [ -s "$f" ] || { echo "Thiếu $f (tạo từ $f.template)"; exit 1; }
 done
-if grep -q '<IP_WORKER_' env/kafka-*.env; then
+if grep -v '^[[:space:]]*#' env/kafka-*.env | grep -q '<IP_WORKER_'; then
   echo "Chưa thay <IP_WORKER_N> trong env/kafka-N.env"; exit 1
 fi
 

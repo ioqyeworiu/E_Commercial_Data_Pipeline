@@ -9,7 +9,7 @@ Cơ chế nhân bản ClickHouse: [`REPLICATED_DATABASE.md`](REPLICATED_DATABASE
 ## 1. Topology
 
 ```
- manager  (chỉ điều phối Swarm, không chạy service dữ liệu)
+ 3 manager (2 vCPU/4 GB, chỉ điều phối Swarm, không chạy service dữ liệu; nginx LB sẽ đặt ở đây sau)
  ├─ worker-1  slot=1 : kafka-1  + keeper-1 + clickhouse-1   /data/ecom/{kafka,keeper,clickhouse}
  ├─ worker-2  slot=2 : kafka-2  + keeper-2 + clickhouse-2   /data/ecom/{kafka,keeper,clickhouse}
  └─ worker-3  slot=3 : kafka-3  + keeper-3 + clickhouse-3   /data/ecom/{kafka,keeper,clickhouse}
@@ -29,7 +29,7 @@ Mỗi service ghim vào node bằng nhãn `slot` (`placement.constraints: node.l
 
 ```
 deploy/swarm/
-├─ deploy-compose.yml                       stack Swarm (9 service, 2 overlay network, 13 config, 2 secret)
+├─ deploy-compose.yml                       stack Swarm (9 service, 2 overlay network, 12 config, 2 secret)
 ├─ .gitignore                               không commit secrets/*.txt
 ├─ env/
 │  ├─ stack.env                             biến nội suy ${VAR} trong yml (image, tài nguyên, DATA_ROOT, CONFIG_VERSION, log)
@@ -69,7 +69,7 @@ Không file cũ nào bị sửa (`docker-compose.yml`, `docker-compose-full.yml`
 | `depends_on` | bỏ, dùng `healthcheck` + `restart_policy: any` | Swarm bỏ qua `depends_on`; task tự khởi động lại tới khi keeper/kafka sẵn sàng |
 | `build:` | không có | `docker stack deploy` bỏ qua `build`; image phải có trong registry |
 | `ports: "127.0.0.1:9092:9092"` | `mode: host` | Mỗi node chỉ có 1 task nên publish host mode, không qua routing mesh |
-| bridge network | overlay `attachable` | Giao tiếp giữa 4 máy |
+| bridge network | overlay `attachable` | Giao tiếp giữa 6 máy (3 manager + 3 worker) |
 | Mount file cấu hình bằng bind từ repo | Swarm `configs` | Swarm phân phối file đến node chạy task, không cần copy tay |
 | Mật khẩu viết trong `environment`/file lẻ | Swarm `secrets` | Chỉ nằm trong `/run/secrets` của container cần dùng |
 | 1 keeper | 3 keeper | 1 keeper là SPOF, mất là ClickHouse chỉ đọc |
@@ -198,9 +198,9 @@ Keeper và Kafka không dùng secret (PLAINTEXT trong mạng overlay nội bộ;
 
 ## 7. Hướng dẫn triển khai (theo thứ tự)
 
-### Bước 0. Chuẩn bị 4 máy Linux
+### Bước 0. Chuẩn bị 6 máy Linux (3 manager + 3 worker)
 - Docker ≥ 24 (manager có Docker Compose v2 plugin). Mở giữa các node: `2377/tcp`, `7946/tcp+udp`, `4789/udp`.
-- Đồng bộ giờ và **múi giờ Việt Nam trên cả 4 máy**:
+- Đồng bộ giờ và **múi giờ Việt Nam trên cả 6 máy**:
   ```bash
   sudo timedatectl set-timezone Asia/Ho_Chi_Minh
   sudo apt-get install -y chrony && sudo systemctl enable --now chrony   # hoặc systemd-timesyncd
@@ -209,7 +209,8 @@ Keeper và Kafka không dùng secret (PLAINTEXT trong mạng overlay nội bộ;
   Container cũng đặt `TZ=Asia/Ho_Chi_Minh` và ClickHouse `<timezone>`, nên `now()`, `toDate(ingested_at)` và log đều theo giờ VN.
 - Mở thêm cho client ngoài Swarm (nếu có): `9092` (Kafka), `8123`, `9000` (ClickHouse) trên 3 worker.
 
-### Bước 1. Tạo Swarm
+### Bước 1. Swarm
+Cụm của bạn **đã dựng sẵn** (3 manager + 3 worker): chỉ cần chạy `docker node ls` trên một manager, thấy đủ 6 node `Ready` (3 `Leader/Reachable`, 3 worker), rồi sang Bước 2. Phần dưới chỉ dùng khi phải dựng cụm từ đầu (thêm manager: `docker swarm join-token manager`).
 ```bash
 # manager
 docker swarm init --advertise-addr <IP_MANAGER>

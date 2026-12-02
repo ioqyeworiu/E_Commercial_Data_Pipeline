@@ -19,8 +19,9 @@
 
 
 -- ---------------------------------------------------------------- S01 khóa duy nhất
--- Loader silver chỉ chèn SK chưa có, nhưng dùng rank() = 1: 2 dòng bronze cùng SK và cùng observed_at
--- (hòa hạng) sẽ chèn 2 lần. silver_snapshot append toàn bộ bronze -> chạy lại không TRUNCATE sẽ nhân đôi.
+-- Loader silver chỉ chèn SK chưa có, và chọn 1 dòng mỗi SK bằng row_number() = 1. Trước 2026-12-01 loader dùng
+-- rank() = 1: 2 dòng bronze cùng SK và cùng observed_at (giây) hòa hạng nên bị chèn 2 lần (51 SK seller, 1 SK brand).
+-- silver_snapshot append toàn bộ bronze -> chạy lại không TRUNCATE sẽ nhân đôi.
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -28,22 +29,22 @@ SELECT
     col, 'all', total, dup, dq_pct(dup, total), '%', 0, 0, dq_sample(dup, sample), note
 FROM (
     SELECT 'silver_product' AS tbl, 'product_sk' AS col, total, toUInt64(total - keys) AS dup, sample,
-           'rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number()' AS note
+           'loader chọn row_number() = 1 (từ 2026-12-01) nên không còn trùng do hòa giây; trùng = chạy lại loader không TRUNCATE hoặc loader dùng lại rank()' AS note
     FROM (SELECT sum(c) AS total, count() AS keys, toString(anyIf((k, c, vf), c > 1)) AS sample
           FROM (SELECT product_sk AS k, count() AS c, any(valid_from) AS vf FROM silver_product GROUP BY k))
     UNION ALL
     SELECT 'silver_category', 'category_sk', total, toUInt64(total - keys), sample,
-           'rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number()'
+           'loader chọn row_number() = 1 (từ 2026-12-01) nên không còn trùng do hòa giây; trùng = chạy lại loader không TRUNCATE hoặc loader dùng lại rank()'
     FROM (SELECT sum(c) AS total, count() AS keys, toString(anyIf((k, c, vf), c > 1)) AS sample
           FROM (SELECT category_sk AS k, count() AS c, any(valid_from) AS vf FROM silver_category GROUP BY k))
     UNION ALL
     SELECT 'silver_brand', 'brand_sk', total, toUInt64(total - keys), sample,
-           'rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number()'
+           'loader chọn row_number() = 1 (từ 2026-12-01) nên không còn trùng do hòa giây; trùng = chạy lại loader không TRUNCATE hoặc loader dùng lại rank()'
     FROM (SELECT sum(c) AS total, count() AS keys, toString(anyIf((k, c, vf), c > 1)) AS sample
           FROM (SELECT brand_sk, any(name) AS k, count() AS c, any(valid_from) AS vf FROM silver_brand GROUP BY brand_sk))
     UNION ALL
     SELECT 'silver_seller', 'seller_sk', total, toUInt64(total - keys), sample,
-           'rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number()'
+           'loader chọn row_number() = 1 (từ 2026-12-01) nên không còn trùng do hòa giây; trùng = chạy lại loader không TRUNCATE hoặc loader dùng lại rank()'
     FROM (SELECT sum(c) AS total, count() AS keys, toString(anyIf((k, c, vf), c > 1)) AS sample
           FROM (SELECT seller_sk, any(name) AS k, count() AS c, any(valid_from) AS vf FROM silver_seller GROUP BY seller_sk))
     UNION ALL

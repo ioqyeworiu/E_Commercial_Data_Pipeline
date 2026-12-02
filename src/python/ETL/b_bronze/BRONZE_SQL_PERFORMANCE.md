@@ -47,7 +47,7 @@ UDF của ClickHouse được "inline" lúc phân tích câu lệnh. Biểu th�
 |---|---|---|
 | `normalize_price` | `bronze_normalize_price` | `try_cast decimal(18,0)` → `toDecimal64OrNull(…, 0)`, > 18 chữ số → NULL như Spark |
 | `normalize_discount` | `bronze_normalize_discount` | `$` của Java được mô phỏng (xem 3.2) |
-| `normalize_sold` | `bronze_normalize_sold` | |
+| `normalize_sold` | `bronze_normalize_sold` | Từ 2026-11-28 hiểu hậu tố `k` / `tr` giống `normalize_rating_count` (`"1k"` → 1000). Parity 255/255 ca. |
 | `normalize_title(lower=True)` | `bronze_normalize_title` | |
 | `normalize_brand` | `bronze_normalize_brand` | `F.translate` → `translateUTF8`, chuỗi dịch được kiểm tra trùng từng byte với `_VI_ACCENTED` / `_VI_PLAIN` |
 | `normalize_warranty` | `bronze_normalize_warranty` (+ `bronze_warranty_text`) | `(?iu)` → `(?i)` |

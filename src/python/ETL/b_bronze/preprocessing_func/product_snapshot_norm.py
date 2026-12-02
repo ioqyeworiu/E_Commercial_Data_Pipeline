@@ -41,12 +41,28 @@ def normalize_discount(c, as_fraction=False, keep_sign=False, null_as_zero=True)
 
 def normalize_sold(c, dtype="int"):
     """
-    Chuẩn hóa số lượng bán ra: '1.234', 'Đã bán 56', '' , NULL -> số nguyên.
-    - NULL, rỗng, không có chữ số -> 0
+    Chuẩn hóa số lượng bán ra thành số nguyên.
+    - '1.234', 'Đã bán 56'              -> 1234, 56
+    - '1k', '1.2k', '1,2k', '10k+'      -> 1000, 1200, 1200, 10000     (k / nghìn / ngàn = x1.000)
+    - '1tr', '1,5 triệu'                -> 1000000, 1500000            (tr / triệu = x1.000.000)
+    - NULL, rỗng, không có chữ số       -> 0
+    Tiki hiển thị "đã bán" >= 1000 dạng '1k', '2.3k'. Trước bản sửa 2026-11-28 hàm chỉ ghép chữ số nên
+    '1k' thành 1 và '2.3k' thành 23. Cùng quy tắc với normalize_rating_count: triệu -> nghìn -> ghép chữ số.
     """
-    digits = F.regexp_replace(c.cast("string"), r"[^0-9]", "")
-    val = F.when(F.length(digits) > 0, digits.cast(dtype))
-    return F.coalesce(val, F.lit(0).cast(dtype))
+    s = F.lower(F.regexp_replace(c.cast("string"), r"\s+", ""))
+
+    def scaled(suffix_pattern, factor):
+        num = F.regexp_extract(s, rf"(\d+(?:[.,]\d+)?){suffix_pattern}", 1)
+        return F.when(F.length(num) > 0,
+                      F.round(F.regexp_replace(num, ",", ".").cast("double") * factor))
+
+    from_million = scaled("tr", 1_000_000)
+    from_thousand = scaled("(?:k|nghìn|ngàn)", 1_000)
+
+    digits = F.regexp_replace(s, r"[^0-9]", "")
+    plain = F.when(F.length(digits) > 0, digits.cast("double"))
+
+    return F.coalesce(from_million, from_thousand, plain, F.lit(0.0)).cast(dtype)
 
 
 def normalize_title(c, lower=False, keep_chars=r"\-&+%./"):
