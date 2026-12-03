@@ -1,0 +1,11 @@
+01_load_gold_dim_date,538
+02_load_gold_dim_category,546
+03_load_gold_dim_brand,637
+04_load_gold_dim_seller,535
+05_load_gold_dim_product,2459
+06_load_gold_dim_reviewer,628
+07_load_gold_fact_product_snapshot,4833
+08_load_gold_fact_product_daily,8906
+09_load_gold_fact_price_change,2210
+10_load_gold_fact_review,1733
+11_load_gold_fact_seller_daily,1376

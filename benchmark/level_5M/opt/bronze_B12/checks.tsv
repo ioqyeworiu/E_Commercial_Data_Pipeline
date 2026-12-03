@@ -1,0 +1,3 @@
+variant	table	rows	distinct_rows	r1_rows	ok	failed_inserts
+B12	bronze_product_snapshot	4974993	4974993	4974993	OK	0
+B12	bronze_user_review	285581	285581	285581	OK	0

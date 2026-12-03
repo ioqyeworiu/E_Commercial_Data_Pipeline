@@ -1,0 +1,16 @@
+ts_ms,container,cpu_pct,mem_usage,win_free_mb,cpu,mem_mb,stage
+1795917293905,spark_worker_1,0.78%,174.1MiB / 1GiB,5306,0.78,174.1,setup
+1795917293905,spark_worker_2,0.21%,173.9MiB / 1GiB,5306,0.21,173.9,setup
+1795917293905,kafka_1,2.46%,458.4MiB / 1GiB,5306,2.46,458.4,setup
+1795917293905,clickhouse_server,132.86%,465.2MiB / 3GiB,5306,132.86,465.2,setup
+1795917293905,spark_master,0.10%,363.7MiB / 1GiB,5306,0.1,363.7,setup
+1795917299712,spark_worker_1,0.09%,174.1MiB / 1GiB,5332,0.09,174.1,setup
+1795917299712,spark_worker_2,0.09%,173.9MiB / 1GiB,5332,0.09,173.9,setup
+1795917299712,kafka_1,1.29%,458.9MiB / 1GiB,5332,1.29,458.9,setup
+1795917299712,clickhouse_server,79.22%,460MiB / 3GiB,5332,79.22,460.0,setup
+1795917299712,spark_master,0.09%,364.2MiB / 1GiB,5332,0.09,364.2,setup
+1795917305760,spark_worker_1,0.08%,174.1MiB / 1GiB,5374,0.08,174.1,setup
+1795917305760,spark_worker_2,0.08%,173.9MiB / 1GiB,5374,0.08,173.9,setup
+1795917305760,kafka_1,96.03%,525.7MiB / 1GiB,5374,96.03,525.7,setup
+1795917305760,clickhouse_server,18.92%,427.8MiB / 3GiB,5374,18.92,427.8,setup
+1795917305760,spark_master,0.08%,364.2MiB / 1GiB,5374,0.08,364.2,setup

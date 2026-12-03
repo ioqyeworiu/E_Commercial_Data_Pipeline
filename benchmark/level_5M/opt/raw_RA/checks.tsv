@@ -1,0 +1,3 @@
+variant	table	rows	distinct_keys	expected_rows	r1_rows	ok	failed_inserts
+RA	raw_product_snapshot	5074993	4974993	4974993	4974993	OK_RETRY	4
+RA	raw_user_review	285581	285581	285581	285581	OK	0

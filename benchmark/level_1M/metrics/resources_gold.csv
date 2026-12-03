@@ -1,0 +1,26 @@
+ts_ms,container,cpu_pct,mem_usage,win_free_mb,cpu,mem_mb,stage
+1795915461842,spark_worker_1,0.09%,172.7MiB / 1GiB,2654,0.09,172.7,gold
+1795915461842,spark_worker_2,0.11%,173.9MiB / 1GiB,2654,0.11,173.9,gold
+1795915461842,kafka_1,1.38%,442.9MiB / 1GiB,2654,1.38,442.9,gold
+1795915461842,clickhouse_server,29.28%,406.4MiB / 3GiB,2654,29.28,406.4,gold
+1795915461842,spark_master,0.10%,377.2MiB / 1GiB,2654,0.1,377.2,gold
+1795915467714,spark_worker_1,0.09%,172.7MiB / 1GiB,2615,0.09,172.7,gold
+1795915467714,spark_worker_2,0.11%,173.9MiB / 1GiB,2615,0.11,173.9,gold
+1795915467714,kafka_1,1.07%,442.8MiB / 1GiB,2615,1.07,442.8,gold
+1795915467714,clickhouse_server,95.68%,671.3MiB / 3GiB,2615,95.68,671.3,gold
+1795915467714,spark_master,0.09%,377.2MiB / 1GiB,2615,0.09,377.2,gold
+1795915473911,spark_worker_1,0.10%,172.7MiB / 1GiB,2640,0.1,172.7,gold
+1795915473911,spark_worker_2,0.09%,173.9MiB / 1GiB,2640,0.09,173.9,gold
+1795915473911,kafka_1,1.35%,442.8MiB / 1GiB,2640,1.35,442.8,gold
+1795915473911,clickhouse_server,99.42%,774.9MiB / 3GiB,2640,99.42,774.9,gold
+1795915473911,spark_master,0.09%,377.5MiB / 1GiB,2640,0.09,377.5,gold
+1795915479794,spark_worker_1,0.09%,172.7MiB / 1GiB,2662,0.09,172.7,gold
+1795915479794,spark_worker_2,0.08%,173.9MiB / 1GiB,2662,0.08,173.9,gold
+1795915479794,kafka_1,1.30%,442.8MiB / 1GiB,2662,1.3,442.8,gold
+1795915479794,clickhouse_server,180.73%,1.014GiB / 3GiB,2662,180.73,1038.336,gold
+1795915479794,spark_master,0.08%,377.5MiB / 1GiB,2662,0.08,377.5,gold
+1795915485820,spark_worker_1,0.09%,172.7MiB / 1GiB,2842,0.09,172.7,gold
+1795915485820,spark_worker_2,0.11%,173.9MiB / 1GiB,2842,0.11,173.9,gold
+1795915485820,kafka_1,46.21%,442.5MiB / 1GiB,2842,46.21,442.5,gold
+1795915485820,clickhouse_server,60.83%,399.9MiB / 3GiB,2842,60.83,399.9,gold
+1795915485820,spark_master,0.09%,377.5MiB / 1GiB,2842,0.09,377.5,gold

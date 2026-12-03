@@ -1,0 +1,8 @@
+01_load_mart_kpi_daily,2567
+02_load_mart_category_daily,2965
+03_load_mart_brand_daily,5737
+04_load_mart_seller_daily,8708
+05_load_mart_price_discount_daily,2386
+06_load_mart_product_scorecard,8258
+07_load_mart_sale_event_product,53167
+08_load_mart_review_monthly,1254

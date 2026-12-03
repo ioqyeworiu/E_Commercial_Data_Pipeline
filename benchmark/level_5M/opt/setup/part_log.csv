@@ -1,0 +1,7 @@
+"event_time_microseconds","event_type","table","part_name","rows","size_in_bytes","duration_ms","merge_reason"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_154_275_4",0,135,0,"NotAMerge"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_276_303_3",0,135,0,"NotAMerge"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_304_330_3",0,135,0,"NotAMerge"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_331_336_2",0,135,0,"NotAMerge"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_337_342_2",0,135,0,"NotAMerge"
+"2026-12-02 17:33:16.586022","RemovePart","bronze_product_snapshot","20261202_411_416_1",120000,14918816,0,"NotAMerge"

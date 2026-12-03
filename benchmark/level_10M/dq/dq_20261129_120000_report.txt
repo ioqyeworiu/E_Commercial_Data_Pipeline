@@ -1,0 +1,110 @@
+# Báo cáo chất lượng dữ liệu
+
+- run_id: `dq_20261129_120000`
+- database: `bench_warehouse`
+- thời gian chạy check: 2026-11-29 12:00:00 → 2026-11-29 12:03:40
+- xuất báo cáo: 2026-11-29 12:03:51
+- chấm điểm: measured_value càng lớn càng xấu ; > fail_threshold là FAIL, > warn_threshold là WARN, fail_threshold < 0 là INFO (chỉ theo dõi) ; ngưỡng ghi dạng warn / fail
+- scope: real = dữ liệu crawl thật (url_id < 1.000.000), test = dữ liệu sinh, all = bảng không có url_id
+
+## 1. Lần chạy
+
+   ┌─lần chạy───────────┬─────────────bắt đầu─┬────────────kết thúc─┬─số check─┬─pass─┬─warn─┬─fail─┬─info─┬─pct_pass─┐
+1. │ dq_20261129_120000 │ 2026-11-29 12:00:00 │ 2026-11-29 12:03:40 │      276 │  217 │   13 │   15 │   31 │     88.6 │
+   └────────────────────┴─────────────────────┴─────────────────────┴──────────┴──────┴──────┴──────┴──────┴──────────┘
+
+## 2. Tổng hợp theo tầng
+
+pct_pass tính trên các check có chấm điểm (bỏ INFO).
+
+   ┌─tầng───┬─số check─┬─pass─┬─warn─┬─fail─┬─info─┬─pct_pass─┐
+1. │ raw    │       75 │   52 │    6 │    5 │   12 │     82.5 │
+2. │ bronze │       69 │   58 │    3 │    3 │    5 │     90.6 │
+3. │ silver │       29 │   20 │    1 │    5 │    3 │     76.9 │
+4. │ gold   │       94 │   78 │    3 │    2 │   11 │       94 │
+5. │ cross  │        9 │    9 │    0 │    0 │    0 │      100 │
+   └────────┴──────────┴──────┴──────┴──────┴──────┴──────────┘
+
+## 3. Tổng hợp theo chiều chất lượng
+
+   ┌─chiều──────────┬─số check─┬─pass─┬─warn─┬─fail─┬─info─┐
+1. │ completeness   │       50 │   27 │    6 │    4 │   13 │
+2. │ consistency    │       46 │   34 │    2 │    3 │    7 │
+3. │ validity       │       55 │   50 │    3 │    2 │    0 │
+4. │ timeliness     │        9 │    5 │    2 │    2 │    0 │
+5. │ reconciliation │       29 │   27 │    0 │    2 │    0 │
+6. │ uniqueness     │       33 │   20 │    0 │    2 │   11 │
+7. │ accuracy       │       21 │   21 │    0 │    0 │    0 │
+8. │ integrity      │       31 │   31 │    0 │    0 │    0 │
+9. │ volume         │        2 │    2 │    0 │    0 │    0 │
+   └────────────────┴──────────┴──────┴──────┴──────┴──────┘
+
+## 4. Các check FAIL / WARN
+
+FAIL trước, rồi theo tầng. Cột `giá trị` so với ngưỡng warn / fail, đơn vị ở cột `đơn vị`.
+
+    ┌─status─┬─tầng───┬─bảng───────────────────────┬─check_id─┬─cột──────────────────────────────────┬─scope─┬─────lỗi─┬────tổng─┬────giá trị─┬─đơn vị─┬─ngưỡng──┬─kiểm tra───────────────────────────────────────────────────────────────┬─mẫu lỗi──────────────────────────────────────────────────────┬─ghi chú─────────────────────────────────────────────────────────────────────────────────────────┐
+ 1. │ FAIL   │ raw    │ raw_product_snapshot       │ R03      │ brand                                │ test  │ 3241386 │ 9949905 │    32.5771 │ %      │ 5 / 20  │ Thiếu giá trị (rỗng / NULL / undefined)                                │                                                              │ cột quan trọng                                                                                  │
+ 2. │ FAIL   │ raw    │ raw_product_snapshot       │ R06e     │ observed_at                          │ test  │ 9949905 │ 9949905 │  123252.35 │ phút   │ 10 / 60 │ Độ trễ crawl -> ClickHouse, phân vị 95                                 │                                                              │ p50 = 64168.02 phút ; max = 128797.6 phút ; failed_rows = số dòng trễ > 60 phút                 │
+ 3. │ FAIL   │ raw    │ raw_user_review            │ R05      │ rated_at                             │ test  │    5821 │  586732 │     0.9921 │ %      │ 0 / 0.5 │ Sai định dạng (bỏ qua ô thiếu)                                         │ Loại bìa: Bản Đặc Biệt                                       │                                                                                                 │
+ 4. │ FAIL   │ raw    │ raw_user_review            │ R05      │ use_time                             │ test  │    5821 │  586732 │     0.9921 │ %      │ 0 / 0.5 │ Sai định dạng (bỏ qua ô thiếu)                                         │ Đánh giá vào 11 tháng trước                                  │                                                                                                 │
+ 5. │ FAIL   │ raw    │ raw_user_review            │ R06e     │ observed_at                          │ test  │  586732 │  586732 │ 121981.185 │ phút   │ 10 / 60 │ Độ trễ crawl -> ClickHouse, phân vị 95                                 │                                                              │ p50 = 63415.86 phút ; max = 128697 phút ; failed_rows = số dòng trễ > 60 phút                   │
+ 6. │ FAIL   │ bronze │ bronze_product_snapshot    │ B05      │ brand                                │ test  │ 3241386 │ 9949905 │    32.5771 │ %      │ 5 / 20  │ Thiếu brand                                                            │                                                              │ gold gán brand "unknown"                                                                        │
+ 7. │ FAIL   │ bronze │ bronze_product_snapshot    │ B06d     │ seller                               │ all   │     574 │    5756 │     9.9722 │ %      │ 0 / 5   │ Tên seller khác nhau nhưng trùng khóa chuẩn hóa (seller chưa được gộp) │ mặt official ¦ mật ¦ mắt ¦ mắt official ¦ mặt ; dùng ¦ dung  │ 272 nhóm ; seller chỉ được lower ở bronze, gold gộp theo tên nên các tên này vẫn tách rời       │
+ 8. │ FAIL   │ bronze │ bronze_product_snapshot    │ B08e     │ seller                               │ test  │  570958 │ 9799905 │     5.8262 │ %      │ 0.5 / 2 │ seller chập chờn: 1 trong 2 lần crawl liền nhau bị trống               │ 3000001 @ 2026-10-27 09:08:26                                │ 117864 sản phẩm ; mẫu số = số cặp lần crawl liền nhau                                           │
+ 9. │ FAIL   │ silver │ silver_brand               │ S01      │ brand_sk                             │ all   │       2 │    1791 │     0.1117 │ %      │ 0 / 0   │ Khóa trùng (dòng thừa = số dòng - số khóa khác nhau)                   │ ('Aligro',2,'2026-11-27 21:12:43')                           │ rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number() │
+10. │ FAIL   │ silver │ silver_brand               │ S04d     │ brand_normalized, brand_origin       │ all   │       2 │    1789 │     0.1118 │ %      │ 0 / 0   │ Số SK của dimension khác số tổ hợp thuộc tính ở bronze                 │                                                              │ bronze 1789 tổ hợp -> silver 1791 dòng                                                          │
+11. │ FAIL   │ silver │ silver_product             │ S02a     │ is_current                           │ test  │    5865 │  150000 │       3.91 │ %      │ 0 / 0   │ Sản phẩm (url_id) không có đúng 1 version is_current                   │ 3016611: 2 version, 2 current                                │ 5865 sản phẩm có > 1 version ; loader chưa đóng version cũ                                      │
+12. │ FAIL   │ silver │ silver_seller              │ S01      │ seller_sk                            │ all   │      20 │  178300 │     0.0112 │ %      │ 0 / 0   │ Khóa trùng (dòng thừa = số dòng - số khóa khác nhau)                   │ ('mao book',2,'2026-09-26 13:35:16')                         │ rank() = 1 bị hòa khi 2 dòng bronze cùng SK và cùng observed_at (giây) -> nên dùng row_number() │
+13. │ FAIL   │ silver │ silver_seller              │ S04d     │ seller, seller_rate, seller_rate_cnt │ all   │      20 │  178280 │     0.0112 │ %      │ 0 / 0   │ Số SK của dimension khác số tổ hợp thuộc tính ở bronze                 │                                                              │ bronze 178280 tổ hợp -> silver 178300 dòng                                                      │
+14. │ FAIL   │ gold   │ gold_fact_product_daily    │ G06e     │ days_since_prev_obs                  │ test  │ 2993643 │ 8181121 │    36.5921 │ %      │ 1 / 5   │ Ngày không có lần crawl nào (days_since_prev_obs > 1)                  │ (3000001,20260915,2)                                         │ units_sold_est của ngày sau khoảng trống là tổng nhiều ngày                                     │
+15. │ FAIL   │ gold   │ gold_fact_product_snapshot │ G02b     │ brand_key = unknown                  │ test  │ 3241386 │ 9949905 │    32.5771 │ %      │ 10 / 30 │ Fact trỏ vào unknown member                                            │                                                              │ sản phẩm không có brand ; phân tích thị phần brand nên loại ra                                  │
+16. │ WARN   │ raw    │ raw_product_snapshot       │ R02      │ observed_at                          │ test  │       0 │ 9949905 │    38.7794 │ giờ    │ 24 / 72 │ Độ tươi: số giờ từ lần crawl mới nhất đến hiện tại                     │ 2026-11-27 21:13:16.835178                                   │ ingested_at mới nhất: 2026-11-29 11:03:40                                                       │
+17. │ WARN   │ raw    │ raw_product_snapshot       │ R03      │ category_tree                        │ test  │   79462 │ 9949905 │     0.7986 │ %      │ 0.5 / 2 │ Thiếu giá trị (rỗng / NULL / undefined)                                │                                                              │ cột lõi                                                                                         │
+18. │ WARN   │ raw    │ raw_user_review            │ R02      │ observed_at                          │ test  │       0 │  586732 │    38.8189 │ giờ    │ 24 / 72 │ Độ tươi: số giờ từ lần crawl mới nhất đến hiện tại                     │ 2026-11-27 21:10:54.707341                                   │ ingested_at mới nhất: 2026-11-29 11:06:30                                                       │
+19. │ WARN   │ raw    │ raw_user_review            │ R03      │ comment                              │ test  │  353047 │  586732 │    60.1718 │ %      │ 60 / 95 │ Thiếu giá trị (rỗng / NULL / undefined)                                │                                                              │ review chỉ có sao là hợp lệ ; ~100% trống = selector comment hỏng                               │
+20. │ WARN   │ raw    │ raw_user_review            │ R09b     │ status                               │ test  │    2188 │  586732 │     0.3729 │ %      │ 0 / 1   │ status không khớp star_score                                           │ Bình thường / 4 sao                                          │                                                                                                 │
+21. │ WARN   │ raw    │ raw_user_review            │ R09e     │ images_urls                          │ test  │  162414 │  162414 │        100 │ %      │ 0 / 101 │ Phần tử ảnh chưa phải URL thuần (tính trên số ảnh)                     │ background-image: url("https://salt.tikicdn.com/cache/w280/t │                                                                                                 │
+22. │ WARN   │ bronze │ bronze_product_snapshot    │ B04e     │ sell_price                           │ test  │   49828 │ 9949905 │     0.5008 │ %      │ 0.5 / 2 │ sell_price = 0 sau chuẩn hóa (nguồn trống / "Liên hệ" / undefined)     │ 3000002                                                      │ gold coi sell_price = 0 là thiếu giá ; tạo "đổi giá" giả ở F3                                   │
+23. │ WARN   │ bronze │ bronze_product_snapshot    │ B05      │ category_tree                        │ test  │   79462 │ 9949905 │     0.7986 │ %      │ 0.5 / 2 │ Thiếu category_tree                                                    │                                                              │                                                                                                 │
+24. │ WARN   │ bronze │ bronze_product_snapshot    │ B06b     │ brand_normalized                     │ all   │      10 │    1138 │     0.8787 │ %      │ 0 / 101 │ brand_normalized quá ngắn (<= 2 ký tự) hoặc toàn chữ số                │ td <- T&D ; lg <- LG ; n6 <- N6 ; wk <- WK ; ca <- CA        │ không chắc là lỗi (vd "lg", "3m") nhưng là nơi dễ gộp nhầm 2 brand                              │
+25. │ WARN   │ silver │ silver_category            │ S06b     │ category_level_*                     │ all   │       1 │     101 │     0.9901 │ %      │ 0 / 101 │ Danh mục rỗng (category_level_1 = '', sinh từ category_tree trống)     │ e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852 │ là "unknown member" của danh mục ; WARN để nhớ lọc khi phân tích                                │
+26. │ WARN   │ gold   │ gold_fact_price_change     │ G07f     │ old_sell_price                       │ test  │   97917 │  725097 │     13.504 │ %      │ 1 / 101 │ Đổi giá giả do giá = 0 (nguồn thiếu giá)                               │ (3000002,'2026-10-26 17:45:26',216700,0)                     │ GOLD_LAYER 13.3: lọc old_sell_price > 0 AND new_sell_price > 0 khi phân tích ; WARN để nhớ      │
+27. │ WARN   │ gold   │ gold_fact_product_snapshot │ G02b     │ category_key = danh mục rỗng         │ test  │   79462 │ 9949905 │     0.7986 │ %      │ 0.5 / 2 │ Fact trỏ vào unknown member                                            │                                                              │                                                                                                 │
+28. │ WARN   │ gold   │ gold_fact_product_snapshot │ G05f     │ sell_price                           │ test  │   49828 │ 9949905 │     0.5008 │ %      │ 0.5 / 2 │ sell_price = 0 (nguồn thiếu giá)                                       │ 3134830                                                      │ GOLD_LAYER 13.3: phải lọc sell_price > 0 khi phân tích giá                                      │
+    └────────┴────────┴────────────────────────────┴──────────┴──────────────────────────────────────┴───────┴─────────┴─────────┴────────────┴────────┴─────────┴────────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────┴─────────────────────────────────────────────────────────────────────────────────────────────────┘
+
+## 5. Các chỉ số theo dõi (INFO)
+
+Chỉ đo, không chấm điểm ; chỉ liệt kê chỉ số có failed_rows > 0.
+
+    ┌─tầng───┬─bảng────────────────────┬─check_id─┬─cột──────────────┬─scope─┬─số lượng─┬────tổng─┬─giá trị─┬─đơn vị─┬─chỉ số───────────────────────────────────────────────────────────────────────────┬─mẫu──────────────────────────────────────────────────────────────────────────────┐
+ 1. │ raw    │ raw_product_snapshot    │ R03      │ additional_info  │ test  │    30027 │ 9949905 │  0.3018 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 2. │ raw    │ raw_product_snapshot    │ R03      │ brand_origin     │ test  │  5285780 │ 9949905 │ 53.1239 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 3. │ raw    │ raw_product_snapshot    │ R03      │ description      │ test  │   331863 │ 9949905 │  3.3353 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 4. │ raw    │ raw_product_snapshot    │ R03      │ discount         │ test  │  6191377 │ 9949905 │ 62.2255 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 5. │ raw    │ raw_product_snapshot    │ R03      │ made_in          │ test  │  4182043 │ 9949905 │  42.031 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 6. │ raw    │ raw_product_snapshot    │ R03      │ price            │ test  │  6191377 │ 9949905 │ 62.2255 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 7. │ raw    │ raw_product_snapshot    │ R03      │ product_rate     │ test  │  6013945 │ 9949905 │ 60.4422 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 8. │ raw    │ raw_product_snapshot    │ R03      │ product_rate_cnt │ test  │  6013945 │ 9949905 │ 60.4422 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+ 9. │ raw    │ raw_product_snapshot    │ R03      │ warranty         │ test  │  4943175 │ 9949905 │ 49.6806 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+10. │ raw    │ raw_user_review         │ R03      │ images_urls      │ test  │   508651 │  586732 │ 86.6922 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+11. │ raw    │ raw_user_review         │ R03      │ prod_properties  │ test  │   138196 │  586732 │ 23.5535 │ %      │ Thiếu giá trị (rỗng / NULL / undefined)                                          │                                                                                  │
+12. │ bronze │ bronze_product_snapshot │ B05      │ brand_normalized │ test  │  1903561 │ 9949905 │ 19.1314 │ %      │ Hàng không thương hiệu (OEM / No Brand ...)                                      │ ['oem']                                                                          │
+13. │ bronze │ bronze_product_snapshot │ B06a     │ brand_normalized │ all   │      394 │    1138 │ 34.6221 │ %      │ Brand gộp được nhiều cách viết về 1 brand_normalized                             │ new4all <- New4all Chính Hãng ¦ New4All ¦ New4all Official ¦ NEW4ALL ¦ New4all ; │
+14. │ bronze │ bronze_product_snapshot │ B06c     │ brand_normalized │ all   │      507 │    1138 │ 44.5518 │ %      │ Cặp brand_normalized nghi cùng 1 brand nhưng chưa gộp (lỗi chính tả hiếm / thêm  │ algiro (364 dòng) ~ aligro (120240 dòng) ; laalmia (365 dòng) ~ lalamia (105793  │
+15. │ silver │ silver_brand            │ S05      │ brand_normalized │ all   │      652 │    1791 │  1.5724 │ x      │ Phân mảnh entity: số SK trên 1 thực thể                                          │ ['maxpure','luckystar','lubion']                                                 │
+16. │ silver │ silver_product          │ S05      │ url_id           │ all   │     5903 │  155903 │  1.0394 │ x      │ Phân mảnh entity: số SK trên 1 thực thể                                          │                                                                                  │
+17. │ silver │ silver_seller           │ S05      │ name             │ all   │   172542 │  178300 │ 30.9656 │ x      │ Phân mảnh entity: số SK trên 1 thực thể                                          │ ['tiross tắm','real tawaraya việt','tam mart']                                   │
+    └────────┴─────────────────────────┴──────────┴──────────────────┴───────┴──────────┴─────────┴─────────┴────────┴──────────────────────────────────────────────────────────────────────────────────┴──────────────────────────────────────────────────────────────────────────────────┘
+
+## 6. Thay đổi so với lần chạy trước
+
+Các check đổi trạng thái. Bảng trống (hoặc không có bảng) nghĩa là không check nào đổi trạng thái, hoặc chưa có lần chạy trước.
+
+
+## 7. Xu hướng 10 lần chạy gần nhất
+
+   ┌─run_id─────────────┬─────────────bắt đầu─┬─số check─┬─pass─┬─warn─┬─fail─┬─pct_pass─┐
+1. │ dq_20261129_120000 │ 2026-11-29 12:00:00 │      276 │  217 │   13 │   15 │     88.6 │
+   └────────────────────┴─────────────────────┴──────────┴──────┴──────┴──────┴──────────┘

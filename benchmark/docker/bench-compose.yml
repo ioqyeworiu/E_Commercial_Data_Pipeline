@@ -1,0 +1,29 @@
+# Container công cụ benchmark (không phải dịch vụ chạy lâu). Dùng:
+#   docker compose -f benchmark/docker/bench-compose.yml run --rm bench python dataset/generate.py --scale 0.01
+#   docker compose -f benchmark/docker/bench-compose.yml run -d --name bench_gen bench bash scripts/10_generate.sh
+# Mount cả repo vào /repo (code src/ chỉ đọc qua quy ước: script chỉ ghi vào benchmark/).
+name: bench
+services:
+  bench:
+    build:
+      context: .
+      dockerfile: bench-tools.dockerfile
+    image: bench-tools:py311
+    working_dir: /repo/benchmark
+    volumes:
+      - ../..:/repo
+    environment:
+      CLICKHOUSE_HOST: clickhouse-server
+      CLICKHOUSE_PORT: "8123"
+      CLICKHOUSE_USER: clickhouse
+      CLICKHOUSE_PASSWORD: ${CLICKHOUSE_PASSWORD:-123456}
+      KAFKA_BOOTSTRAP: kafka-1:9092
+    mem_limit: 2560m
+    cpus: 4
+    networks: [kafka-net, clickhouse-net]
+
+networks:
+  kafka-net:
+    external: true
+  clickhouse-net:
+    external: true

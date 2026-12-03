@@ -1,0 +1,2 @@
+variant	table	rows	distinct_keys	expected_rows	r1_rows	ok	failed_inserts
+R5	raw_product_snapshot	1000000	994910	1000000	994910	OK	0

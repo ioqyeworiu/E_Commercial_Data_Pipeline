@@ -1,0 +1,72 @@
+scenario,qid,title,p50,p95,max
+all,1.1,Thẻ KPI có so sánh kỳ trước,0.07,0.11266,0.1174
+all,1.2,Xu hướng doanh thu theo ngày,0.0186,0.024269999999999996,0.0249
+all,1.3,"Doanh thu theo danh mục cấp 1, thị phần và tăng trưởng",0.0325,0.05526999999999999,0.0578
+all,1.4,Cơ cấu doanh thu danh mục cấp 1 > cấp 2,0.0183,0.024149999999999998,0.0248
+all,1.5,Hiệu ứng ngày sale,0.0274,0.03289,0.0335
+all,1.6,Mùa vụ theo thứ trong tuần (bỏ ngày sale và ngày ngay sau sale),0.0227,0.02792,0.0285
+all,2.1,Bảng hiệu suất danh mục (drill-down cấp 1 -> cấp 2),0.0366,0.051539999999999996,0.0532
+all,2.2,"Xu hướng doanh thu theo ngày của 5 danh mục lớn nhất, còn lại gộp 'khác'",0.025,0.02824,0.0286
+all,2.3,Top 15 thương hiệu theo doanh thu,0.0482,0.05135,0.0517
+all,2.4,Mức độ tập trung thị trường theo danh mục cấp 1,0.0355,0.03802,0.0383
+all,2.5,Ma trận thương hiệu: tăng trưởng x rating x quy mô,0.023,0.02453,0.0247
+all,2.6,Cơ cấu phân khúc giá theo danh mục cấp 1,0.0202,0.03559,0.0373
+all,2.7,Phân loại ABC sản phẩm (Pareto),0.0329,0.050359999999999995,0.0523
+all,2.8,Đường cong Pareto,0.0496,0.05239,0.0527
+all,3.1,Thẻ KPI seller,0.0616,0.07006,0.071
+all,3.2,Official vs seller thường,0.093,0.10730999999999999,0.1089
+all,3.3,Bảng xếp hạng top 20 seller,0.1885,0.22027,0.2238
+all,3.4,Diễn biến rating và lượt đánh giá mới của 5 seller lớn nhất,0.0874,0.08902,0.0892
+all,3.5,Độ tập trung doanh thu theo seller,0.0486,0.05391,0.0545
+all,3.6,Danh sách seller cần theo dõi (rủi ro),0.1184,0.11993,0.1201
+all,4.1,Số lần đổi giá theo ngày,0.0258,0.02733,0.0275
+all,4.2,Giảm giá sâu hơn có bán nhiều hơn không?,0.0291,0.03315,0.0336
+all,4.3,Bảng điểm các ngày sale,0.0625,0.09508,0.0987
+all,4.4,Phân loại khuyến mãi trong ngày sale,0.0546,0.05496,0.055
+all,4.5,% giảm hiển thị so với % giảm thật theo danh mục (1 sự kiện),0.05,0.05756,0.0584
+all,4.6,Seller có nhiều sản phẩm giảm giá ảo nhất (1 sự kiện),0.0677,0.09641,0.0996
+all,4.7,Danh sách sản phẩm giảm giá ảo (1 sự kiện),0.1683,0.5615999999999999,0.6053
+all,4.8,Phân bố mức đổi giá,0.0843,0.4191,0.4563
+all,5.1,Thẻ KPI review,0.0485,0.05282,0.0533
+all,5.2,Phân bố số sao,0.0821,0.15131,0.159
+all,5.3,Số review và sao TB theo tháng,0.1375,0.16459,0.1676
+all,5.4,Chất lượng review theo danh mục (drill-down cấp 1 -> cấp 2),0.0286,0.052899999999999996,0.0556
+all,5.5,Thâm niên người review và mức độ khó tính,0.0228,0.02946,0.0302
+all,5.6,Thương hiệu bị đánh giá tiêu cực nhiều nhất,0.0696,0.0858,0.0876
+all,5.7,Rating có đi kèm bán chạy không?,0.053,0.05516,0.0554
+all,6.1,Top 20 sản phẩm theo doanh thu,0.2901,0.38423999999999997,0.3947
+all,6.2,Sản phẩm đang lên: tăng trưởng 7 ngày cao nhất,0.0919,0.13654,0.1415
+all,6.3,Sản phẩm doanh thu cao nhưng bị chê,0.0712,0.09766,0.1006
+all,6.4,Thẻ thông tin sản phẩm,0.2121,0.47994000000000003,0.5097
+all,6.5,Diễn biến giá và lượng bán theo ngày,0.0676,0.09027999999999999,0.0928
+all,6.6,Nhật ký đổi giá,0.0669,0.07977,0.0812
+all,6.7,Lịch sử thuộc tính (SCD Type 2),0.0498,0.07428,0.077
+all,6.8,Sản phẩm trong các ngày sale,0.0698,0.08681,0.0887
+category,2.1,Bảng hiệu suất danh mục (drill-down cấp 1 -> cấp 2),0.0432,0.05031,0.0511
+category,2.2,"Xu hướng doanh thu theo ngày của 5 danh mục lớn nhất, còn lại gộp 'khác'",0.0307,0.03655,0.0372
+category,2.3,Top 15 thương hiệu theo doanh thu,0.0562,0.06394,0.0648
+category,2.5,Ma trận thương hiệu: tăng trưởng x rating x quy mô,0.0257,0.02777,0.028
+category,2.6,Cơ cấu phân khúc giá theo danh mục cấp 1,0.0224,0.02726,0.0278
+category,2.7,Phân loại ABC sản phẩm (Pareto),0.0341,0.040580000000000005,0.0413
+category,2.8,Đường cong Pareto,0.0243,0.0288,0.0293
+category,3.1,Thẻ KPI seller,0.0596,0.06275,0.0631
+category,3.2,Official vs seller thường,0.0891,0.10826999999999999,0.1104
+category,3.3,Bảng xếp hạng top 20 seller,0.1702,0.18991,0.1921
+category,3.4,Diễn biến rating và lượt đánh giá mới của 5 seller lớn nhất,0.0796,0.08230000000000001,0.0826
+category,3.5,Độ tập trung doanh thu theo seller,0.0487,0.05068,0.0509
+category,3.6,Danh sách seller cần theo dõi (rủi ro),0.1022,0.10561999999999999,0.106
+category,4.2,Giảm giá sâu hơn có bán nhiều hơn không?,0.0226,0.02566,0.026
+category,4.3,Bảng điểm các ngày sale,0.0525,0.05385,0.054
+category,4.4,Phân loại khuyến mãi trong ngày sale,0.0399,0.044489999999999995,0.045
+category,4.6,Seller có nhiều sản phẩm giảm giá ảo nhất (1 sự kiện),0.0492,0.05118,0.0514
+category,4.7,Danh sách sản phẩm giảm giá ảo (1 sự kiện),0.0248,0.02705,0.0273
+category,5.1,Thẻ KPI review,0.0215,0.0269,0.0275
+category,5.2,Phân bố số sao,0.0292,0.04,0.0412
+category,5.3,Số review và sao TB theo tháng,0.0234,0.03779999999999999,0.0394
+category,5.4,Chất lượng review theo danh mục (drill-down cấp 1 -> cấp 2),0.0238,0.02866,0.0292
+category,5.5,Thâm niên người review và mức độ khó tính,0.0226,0.02728,0.0278
+category,5.6,Thương hiệu bị đánh giá tiêu cực nhiều nhất,0.0467,0.05345,0.0542
+category,5.7,Rating có đi kèm bán chạy không?,0.041,0.043699999999999996,0.044
+category,6.1,Top 20 sản phẩm theo doanh thu,0.0749,0.07922,0.0797
+category,6.2,Sản phẩm đang lên: tăng trưởng 7 ngày cao nhất,0.054,0.06138,0.0622
+category,6.3,Sản phẩm doanh thu cao nhưng bị chê,0.0467,0.04769,0.0478

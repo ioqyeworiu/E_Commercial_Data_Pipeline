@@ -1,0 +1,5 @@
+kind,wall_ms,batch_id,rows,level_lag,processed_rows_per_s,ms_latestOffset,ms_getBatch,ms_queryPlanning,ms_addBatch,ms_walCommit,ms_commitOffsets,ms_triggerExecution,state_rows,state_mem_bytes,state_updated,state_dropped_dups,rocksdb_sst_bytes,rocksdb_commit_ms
+review,1795916172855,0,49999,130291,1496.5,1586,64,2818,28421,243,197,33400,49720,114816,49720,0,3730753,0
+review,1795916180847,1,49999,80292,5719.4,8,0,368,7608,528,134,8740,98673,3357672,48953,0,7398260,0
+review,1795916185861,2,49999,30293,9803.7,6,1,111,4545,235,195,5098,147528,6636960,48855,0,11059518,0
+review,1795916194445,3,49999,0,11856.5,7,1,28,3910,117,147,4216,176849,10117120,29321,0,12768751,0

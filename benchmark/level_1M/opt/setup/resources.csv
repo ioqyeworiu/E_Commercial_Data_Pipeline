@@ -1,0 +1,6 @@
+ts_ms,container,cpu_pct,mem_usage,win_free_mb
+1796200982076,kafka_1,1.53%,407.1MiB / 1GiB,3447
+1796200982076,spark_worker_1,0.17%,156.5MiB / 1GiB,3447
+1796200982076,spark_worker_2,0.08%,154.1MiB / 1GiB,3447
+1796200982076,clickhouse_server,13.34%,484MiB / 3GiB,3447
+1796200982076,spark_master,0.10%,233MiB / 1GiB,3447

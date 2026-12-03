@@ -1,0 +1,175 @@
+{
+ "level": "1M",
+ "run": "r1",
+ "product_messages": 1000000,
+ "review_messages": 55963,
+ "stages": {
+  "setup": {
+   "seconds": 7.49,
+   "exit": 0,
+   "sql_duration_s": 3.69,
+   "read_rows": 0,
+   "written_rows": 0,
+   "peak_mem_mb": 0.0037689208984375,
+   "cpu_s": 0.32836000000000004,
+   "spill_mb": 0.0
+  },
+  "raw": {
+   "seconds": 249.86,
+   "exit": 0,
+   "product": {
+    "seconds": 165.3,
+    "batches": 11,
+    "input_rows": 1099982,
+    "rows_per_s": 6049.5,
+    "batch_ms_p50": 12792.0,
+    "batch_ms_p95": 28167.5,
+    "batch_ms_p99": 39053.50000000001,
+    "addBatch_share": 0.9259037506338627,
+    "state_rows_end": 994910.0,
+    "state_mem_mb_end": 33.814903259277344,
+    "lag_start": 1000000
+   },
+   "review": {
+    "seconds": 38.2,
+    "batches": 2,
+    "input_rows": 99998,
+    "rows_per_s": 1465.2,
+    "batch_ms_p50": 17921.0,
+    "batch_ms_p95": 29961.199999999997,
+    "batch_ms_p99": 31031.44,
+    "addBatch_share": 0.8423079069248368,
+    "state_rows_end": 55652.0,
+    "state_mem_mb_end": 0.365631103515625,
+    "lag_start": 55963
+   },
+   "sql_duration_s": 20.085,
+   "read_rows": 2101124,
+   "written_rows": 1050562,
+   "peak_mem_mb": 155.80488681793213,
+   "cpu_s": 8.762462,
+   "spill_mb": 0.0
+  },
+  "bronze_spark": {
+   "seconds": 362.85,
+   "exit": 0,
+   "sql_duration_s": 317.778,
+   "read_rows": 7131525,
+   "written_rows": 1050562,
+   "peak_mem_mb": 144.49254894256592,
+   "cpu_s": 27.890175,
+   "spill_mb": 0.0,
+   "product": {
+    "kind": "product",
+    "engine": "spark",
+    "seconds": 275.35,
+    "job_file": "/opt/spark/work-dir/spark_job/ETL/b_bronze/load_bronze_product_snapshot.py",
+    "job_md5": "bccdb1263d1d5fb57e21e54833e0d907"
+   },
+   "review": {
+    "kind": "review",
+    "engine": "spark",
+    "seconds": 68.05,
+    "job_file": "/opt/spark/work-dir/spark_job/ETL/b_bronze/load_bronze_review_snapshot.py",
+    "job_md5": "7251bef0b045fd961930b5a8eb2a1cda"
+   }
+  },
+  "bronze_sql": {
+   "seconds": 47.34,
+   "exit": 0,
+   "sql_duration_s": 41.44199999999999,
+   "read_rows": 10171708,
+   "written_rows": 3151686,
+   "peak_mem_mb": 868.0968465805054,
+   "cpu_s": 48.019286,
+   "spill_mb": 0.0,
+   "median_s": {
+    "product": 11.382,
+    "review": 1.008
+   },
+   "parity": "PARITY OK"
+  },
+  "silver": {
+   "seconds": 16.36,
+   "exit": 0,
+   "sql_duration_s": 12.358999999999998,
+   "read_rows": 7069164,
+   "written_rows": 1176849,
+   "peak_mem_mb": 976.598464012146,
+   "cpu_s": 14.229061999999999,
+   "spill_mb": 0.0,
+   "files_s": {
+    "load_silver_category": 0.917,
+    "load_silver_brand": 0.955,
+    "load_silver_seller": 1.1,
+    "load_silver_product": 3.734,
+    "load_silver_product_snapshot": 4.202,
+    "load_silver_name_alias": 4.0
+   }
+  },
+  "gold": {
+   "seconds": 28.17,
+   "exit": 0,
+   "sql_duration_s": 18.7,
+   "read_rows": 7177291,
+   "written_rows": 2175926,
+   "peak_mem_mb": 896.5524168014526,
+   "cpu_s": 22.032373999999997,
+   "spill_mb": 335.5045108795166,
+   "files_s": {
+    "01_load_gold_dim_date": 0.538,
+    "02_load_gold_dim_category": 0.546,
+    "03_load_gold_dim_brand": 0.637,
+    "04_load_gold_dim_seller": 0.535,
+    "05_load_gold_dim_product": 2.459,
+    "06_load_gold_dim_reviewer": 0.628,
+    "07_load_gold_fact_product_snapshot": 4.833,
+    "08_load_gold_fact_product_daily": 8.906,
+    "09_load_gold_fact_price_change": 2.21,
+    "10_load_gold_fact_review": 1.733,
+    "11_load_gold_fact_seller_daily": 1.376
+   }
+  },
+  "mart": {
+   "seconds": 19.09,
+   "exit": 0,
+   "sql_duration_s": 15.395999999999999,
+   "read_rows": 8446942,
+   "written_rows": 269685,
+   "peak_mem_mb": 508.09899139404297,
+   "cpu_s": 12.374792,
+   "spill_mb": 38.04020977020264,
+   "files_s": {
+    "01_load_mart_kpi_daily": 1.254,
+    "02_load_mart_category_daily": 1.111,
+    "03_load_mart_brand_daily": 1.361,
+    "04_load_mart_seller_daily": 2.371,
+    "05_load_mart_price_discount_daily": 1.067,
+    "06_load_mart_product_scorecard": 4.764,
+    "07_load_mart_sale_event_product": 6.107,
+    "08_load_mart_review_monthly": 0.81
+   }
+  },
+  "serve": {
+   "seconds": 22.47,
+   "exit": 0,
+   "sql_duration_s": 12.295,
+   "read_rows": 10787685,
+   "written_rows": 0,
+   "peak_mem_mb": 17.270570755004883,
+   "cpu_s": 4.427557,
+   "spill_mb": 0.21551990509033203,
+   "queries": 43,
+   "errors": 0,
+   "p50_s": 0.0461,
+   "p95_s": 0.17139999999999997,
+   "max_s": 0.363
+  }
+ },
+ "table_rows": {
+  "raw_user_review": 55652,
+  "raw_product_snapshot": 994910,
+  "bronze_product_snapshot": 994910,
+  "bronze_user_review": 55652
+ }
+}

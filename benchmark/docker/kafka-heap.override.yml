@@ -1,0 +1,9 @@
+# Override chỉ dùng trong lúc benchmark: heap Kafka 512m, nhỏ hơn mem_limit 1g của container.
+# Gốc là -Xms1G -Xmx1G. Heap đã bằng giới hạn container, cộng thêm metaspace / thread / direct buffer,
+# nên khi nạp lô 10 triệu message, JVM dễ vượt 1g và bị OOM-kill.
+#   bật : docker compose -f docker-compose.yml -f benchmark/docker/kafka-heap.override.yml up -d --no-deps kafka_1
+#   trả : docker compose up -d --no-deps kafka_1      (tạo lại container với cấu hình gốc; dữ liệu nằm ở bind mount)
+services:
+  kafka_1:
+    environment:
+      KAFKA_HEAP_OPTS: "-Xms256m -Xmx512m"

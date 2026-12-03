@@ -1,0 +1,1 @@
+PARITY OK* (nội dung trùng r1 sau khi bỏ dòng lặp do INSERT lỗi tạm thời)
