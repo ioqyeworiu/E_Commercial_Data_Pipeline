@@ -1,11 +1,13 @@
 # =============================================================================
-# deploy-compose.yml  -  Docker Swarm stack: Kafka (KRaft x3) + ClickHouse Keeper (x3)
-#                        + ClickHouse (1 shard x 3 replica)
+# deploy-compose.yml  -  Docker Swarm stack, 12 máy, 4 nhóm (nhãn node: tier + slot)
 #
-# Cụm: 3 manager + 3 worker. Chỉ worker chạy dữ liệu: mỗi worker (nhãn node slot=1|2|3)
-# chạy đúng 1 kafka, 1 keeper và 1 clickhouse -> mất 1 worker vẫn còn quorum (2/3).
-# Manager chỉ điều phối Swarm. Chưa có nginx load balancer: ClickHouse mở 8123/9000
-# trực tiếp trên từng worker (xem deploy/swarm/README.md mục "Hướng phát triển").
+#   tier=keeper  3 manager (2 vCPU/4 GB)  : keeper-1..3          (ClickHouse Keeper, raft x3)
+#   tier=db      3 worker  (2 vCPU/8 GB)  : kafka-N + clickhouse-N  (Kafka KRaft x3, ClickHouse 1 shard x 3 replica)
+#   tier=dash    3 worker  (1 vCPU/2 GB)  : dashboard-N          (Streamlit, đọc đúng replica clickhouse-N)
+#   tier=lb      3 worker  (1 vCPU/2 GB)  : nginx-lb (global)    (phân client tới 3 dashboard)
+#
+# Mất 1 máy mỗi nhóm vẫn còn quorum / còn dịch vụ. Chưa có LB riêng cho ClickHouse:
+# 8123/9000 mở trực tiếp trên 3 máy db. Gán nhãn: scripts/01_label_nodes.sh.
 #
 # KHÔNG chạy trực tiếp `docker stack deploy -c deploy-compose.yml` vì stack deploy
 # không đọc ${VAR} từ file .env. Dùng scripts/deploy.sh (nạp env/stack.env rồi
@@ -94,23 +96,55 @@ x-clickhouse: &clickhouse-base
 x-kafka-resources: &kafka-resources
   limits:
     cpus: "${KAFKA_CPUS:-1}"
-    memory: ${KAFKA_MEM_LIMIT:-2G}
+    memory: ${KAFKA_MEM_LIMIT:-3G}
   reservations:
-    memory: ${KAFKA_MEM_RESERVE:-1536M}
+    memory: ${KAFKA_MEM_RESERVE:-2G}
 
 x-keeper-resources: &keeper-resources
   limits:
     cpus: "${KEEPER_CPUS:-1}"
-    memory: ${KEEPER_MEM_LIMIT:-2G}
+    memory: ${KEEPER_MEM_LIMIT:-1G}
   reservations:
     memory: ${KEEPER_MEM_RESERVE:-512M}
 
 x-clickhouse-resources: &clickhouse-resources
   limits:
-    cpus: "${CLICKHOUSE_CPUS:-2}"
-    memory: ${CLICKHOUSE_MEM_LIMIT:-3G}
+    cpus: "${CLICKHOUSE_CPUS:-1}"
+    memory: ${CLICKHOUSE_MEM_LIMIT:-4G}
   reservations:
-    memory: ${CLICKHOUSE_MEM_RESERVE:-2G}
+    memory: ${CLICKHOUSE_MEM_RESERVE:-3G}
+
+x-dashboard-resources: &dashboard-resources
+  limits:
+    cpus: "${DASHBOARD_CPUS:-1}"
+    memory: ${DASHBOARD_MEM_LIMIT:-1G}
+  reservations:
+    memory: ${DASHBOARD_MEM_RESERVE:-512M}
+
+x-nginx-resources: &nginx-resources
+  limits:
+    cpus: "${NGINX_CPUS:-0.5}"
+    memory: ${NGINX_MEM_LIMIT:-256M}
+  reservations:
+    memory: ${NGINX_MEM_RESERVE:-64M}
+
+x-dashboard: &dashboard-base
+  image: ${DASHBOARD_IMAGE}
+  env_file:
+    - ./env/dashboard.env
+  logging: *default-logging
+  networks:
+    - clickhouse-net
+    - dashboard-net
+  secrets:
+    - clickhouse_admin_username
+    - clickhouse_admin_password
+  healthcheck:
+    test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8501/_stcore/health', timeout=3)"]
+    interval: 30s
+    timeout: 10s
+    retries: 3
+    start_period: 30s
 
 x-restart: &restart-policy
   condition: any
@@ -142,7 +176,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 1" ]
       resources: *kafka-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -160,7 +194,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 2" ]
       resources: *kafka-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -178,7 +212,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 3" ]
       resources: *kafka-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -199,7 +233,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+        constraints: [ "node.role == manager", "node.labels.tier == keeper", "node.labels.slot == 1" ]
       resources: *keeper-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -217,7 +251,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+        constraints: [ "node.role == manager", "node.labels.tier == keeper", "node.labels.slot == 2" ]
       resources: *keeper-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -235,7 +269,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+        constraints: [ "node.role == manager", "node.labels.tier == keeper", "node.labels.slot == 3" ]
       resources: *keeper-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -263,7 +297,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 1" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 1" ]
       resources: *clickhouse-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -288,7 +322,7 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 2" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 2" ]
       resources: *clickhouse-resources
       restart_policy: *restart-policy
       update_config: *update-config
@@ -313,10 +347,86 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == worker", "node.labels.slot == 3" ]
+        constraints: [ "node.role == worker", "node.labels.tier == db", "node.labels.slot == 3" ]
       resources: *clickhouse-resources
       restart_policy: *restart-policy
       update_config: *update-config
+
+  # =========================================================================
+  # DASHBOARD STREAMLIT  (dashboard-N đọc đúng replica clickhouse-N)
+  # Image phải được build + push registry: scripts/04_build_push_dashboard.sh
+  # =========================================================================
+  dashboard-1:
+    <<: *dashboard-base
+    hostname: dashboard-1
+    environment:
+      CLICKHOUSE_HOST: clickhouse-1
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.tier == dash", "node.labels.slot == 1" ]
+      resources: *dashboard-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  dashboard-2:
+    <<: *dashboard-base
+    hostname: dashboard-2
+    environment:
+      CLICKHOUSE_HOST: clickhouse-2
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.tier == dash", "node.labels.slot == 2" ]
+      resources: *dashboard-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  dashboard-3:
+    <<: *dashboard-base
+    hostname: dashboard-3
+    environment:
+      CLICKHOUSE_HOST: clickhouse-3
+    deploy:
+      replicas: 1
+      placement:
+        constraints: [ "node.role == worker", "node.labels.tier == dash", "node.labels.slot == 3" ]
+      resources: *dashboard-resources
+      restart_policy: *restart-policy
+      update_config: *update-config
+
+  # =========================================================================
+  # NGINX  (mỗi máy tier=lb 1 bản; phân client tới dashboard-1..3 bằng ip_hash)
+  # Port host mode để giữ IP client thật (ip_hash cần), không qua routing mesh.
+  # =========================================================================
+  nginx-lb:
+    image: ${NGINX_IMAGE}
+    logging: *default-logging
+    networks:
+      - dashboard-net
+    ports:
+      - { target: 80,   published: 80,   protocol: tcp, mode: host }   # client -> dashboard
+      - { target: 8088, published: 8088, protocol: tcp, mode: host }   # /nginx-health
+    configs:
+      - { source: nginx_conf, target: /etc/nginx/nginx.conf, mode: 0444 }
+    healthcheck:
+      test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8088/nginx-health | grep -q ok || exit 1"]
+      interval: 20s
+      timeout: 5s
+      retries: 5
+      start_period: 10s
+    deploy:
+      mode: global
+      placement:
+        constraints: [ "node.role == worker", "node.labels.tier == lb" ]
+      resources: *nginx-resources
+      restart_policy: *restart-policy
+      update_config:
+        parallelism: 1
+        order: stop-first
+        delay: 15s
+        failure_action: rollback
+        monitor: 30s
 
 # -----------------------------------------------------------------------------
 # Mạng overlay. attachable để Spark / crawler / dashboard (deploy sau, kể cả
@@ -329,6 +439,11 @@ networks:
     attachable: true
   clickhouse-net:
     name: clickhouse-net
+    driver: overlay
+    attachable: true
+  # nginx <-> dashboard; tách riêng để nginx không nhìn thấy ClickHouse
+  dashboard-net:
+    name: dashboard-net
     driver: overlay
     attachable: true
 
@@ -374,6 +489,9 @@ configs:
   ch_profile:
     name: ecom_ch_profile_${CONFIG_VERSION:-v1}
     file: ./config/clickhouse/users.d/10-profile.xml
+  nginx_conf:
+    name: ecom_nginx_conf_${CONFIG_VERSION:-v1}
+    file: ./config/nginx/nginx.conf
 
 # -----------------------------------------------------------------------------
 # Swarm secrets (mật khẩu ClickHouse). Mount tại /run/secrets/<tên>.

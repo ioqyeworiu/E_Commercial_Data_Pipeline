@@ -13,7 +13,8 @@
 # Cần Docker Compose v2 plugin trên manager.
 #
 # Kiểm tra trước khi chạy: đã gán nhãn node (01), đã tạo thư mục trên worker (00),
-# đã tạo secrets/*.txt từ *.template, đã sửa <IP_WORKER_N> trong env/kafka-N.env.
+# đã tạo secrets/*.txt từ *.template, đã sửa <IP_WORKER_N> trong env/kafka-N.env,
+# đã build + push image dashboard (04) và điền <REGISTRY> trong env/stack.env.
 # =============================================================================
 set -euo pipefail
 
@@ -34,6 +35,9 @@ for f in secrets/clickhouse_admin_username.txt secrets/clickhouse_admin_password
 done
 if grep -v '^[[:space:]]*#' env/kafka-*.env | grep -q '<IP_WORKER_'; then
   echo "Chưa thay <IP_WORKER_N> trong env/kafka-N.env"; exit 1
+fi
+if grep -v '^[[:space:]]*#' env/stack.env | grep -q '<REGISTRY>'; then
+  echo "Chưa thay <REGISTRY> trong env/stack.env (DASHBOARD_IMAGE)"; exit 1
 fi
 
 case "${cmd}" in
