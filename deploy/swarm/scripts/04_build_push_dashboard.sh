@@ -27,8 +27,7 @@ cp "${HERE}/dashboard/Dockerfile" "${CTX}/Dockerfile"
 # bỏ rác khi chạy dev
 find "${CTX}/app" -name '__pycache__' -type d -prune -exec rm -rf {} + 2>/dev/null || true
 
-docker build -t "${DASHBOARD_IMAGE}" "${CTX}"
-if [ -z "${NO_PUSH:-}" ]; then
-  docker push "${DASHBOARD_IMAGE}"
-fi
+# máy AWS là Graviton (arm64): build chéo bằng buildx (máy x86 cần QEMU/binfmt)
+if [ -n "${NO_PUSH:-}" ]; then OUT=--load; else OUT=--push; fi
+docker buildx build --platform linux/arm64 ${OUT} -t "${DASHBOARD_IMAGE}" "${CTX}"
 echo "OK: ${DASHBOARD_IMAGE}"

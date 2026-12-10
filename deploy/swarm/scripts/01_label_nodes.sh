@@ -1,42 +1,28 @@
 #!/usr/bin/env bash
 # =============================================================================
-# 01_label_nodes.sh - CHẠY TRÊN MANAGER. Gán nhãn tier + slot cho từng nhóm 3 máy.
-# deploy-compose.yml ghim service bằng nhãn node:
-#   tier=keeper  3 manager : keeper-N
-#   tier=db      3 worker  : kafka-N + clickhouse-N (dữ liệu bind mount ở đúng máy)
-#   tier=dash    3 worker  : dashboard-N (đọc clickhouse-N)
-#   tier=lb      3 worker  : nginx-lb (global)
+# 01_label_nodes.sh - CHẠY TRÊN MANAGER. KIỂM TRA nhãn node `role` đủ 15 máy (không tự gán).
+# deploy-compose.yml ghim service bằng nhãn node: node.labels.role == <tên>.
+#   manager-1..3   : (spark-master chạy trên 1 trong 3 manager, ràng buộc node.role == manager)
+#   dashboard-1..2 : dashboard-N        nginx-1..2  : nginx-N        haproxy-1..2 : haproxy-N
+#   spark-wk-1..3  : spark-worker-N     storage-1..3: keeper-N + kafka-N + clickhouse-N
 #
-#   ./01_label_nodes.sh <keeper|db|dash|lb> <node-1> <node-2> <node-3>
-#   (tên node xem bằng `docker node ls`; thứ tự = slot 1, 2, 3)
-# Chạy 4 lần:
-#   ./01_label_nodes.sh keeper <m1> <m2> <m3>
-#   ./01_label_nodes.sh db     <w1> <w2> <w3>
-#   ./01_label_nodes.sh dash   <d1> <d2> <d3>
-#   ./01_label_nodes.sh lb     <l1> <l2> <l3>
-# Lưu ý: dashboard-N đọc clickhouse-N nên slot của dash nên theo slot của db.
+# Gán nhãn (nếu chưa): docker node update --label-add role=<tên> <tên-node>
+#   ./01_label_nodes.sh
 # =============================================================================
 set -euo pipefail
 
-if [ "$#" -ne 4 ]; then
-  echo "Usage: $0 <keeper|db|dash|lb> <node-1> <node-2> <node-3>" >&2
-  exit 1
-fi
+want="manager-1 manager-2 manager-3 dashboard-1 dashboard-2 nginx-1 nginx-2
+spark-wk-1 spark-wk-2 spark-wk-3 storage-1 storage-2 storage-3 haproxy-1 haproxy-2"
 
-tier="$1"; shift
-case "${tier}" in
-  keeper|db|dash|lb) ;;
-  *) echo "tier phải là keeper|db|dash|lb" >&2; exit 1 ;;
-esac
-
-i=1
-for node in "$@"; do
-  docker node update --label-add "tier=${tier}" --label-add "slot=${i}" "${node}"
-  i=$((i + 1))
+have="$(docker node ls -q | xargs docker node inspect --format '{{ index .Spec.Labels "role" }}')"
+missing=0
+for r in ${want}; do
+  n="$(printf '%s\n' "${have}" | grep -cx "${r}" || true)"
+  if [ "${n}" = "1" ]; then echo "OK      ${r}"
+  elif [ "${n}" = "0" ]; then echo "THIẾU   ${r}"; missing=1
+  else echo "TRÙNG   ${r} (${n} node)"; missing=1; fi
 done
-
-echo "--- nhãn hiện tại ---"
-for node in "$@"; do
-  printf '%s: ' "${node}"
-  docker node inspect "${node}" --format '{{ .Spec.Labels }}'
-done
+# 3 manager phải là manager thật
+mgr="$(docker node ls --filter role=manager -q | wc -l)"
+[ "${mgr}" -ge 3 ] || { echo "Chỉ có ${mgr} node manager (cần 3)"; missing=1; }
+[ "${missing}" = 0 ] && echo "Nhãn đầy đủ." || { echo "Còn thiếu/trùng nhãn."; exit 1; }

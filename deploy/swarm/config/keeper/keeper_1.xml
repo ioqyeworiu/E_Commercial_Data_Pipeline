@@ -1,5 +1,5 @@
 <!--
-  keeper_1.xml - ClickHouse Keeper node 1 (server_id=1), chạy trên worker slot=1.
+  keeper_1.xml - ClickHouse Keeper node 1 (server_id=1), chạy trên máy role=storage-1.
   Mount (Swarm config) vào /etc/clickhouse-keeper/keeper_config.xml -> thay HẲN file cấu hình mặc định,
   nên phải có đủ logger/listen_host. 3 file keeper_N.xml chỉ khác <server_id> và đường log.
   Raft 3 node: cần >= 2 node sống để có quorum (chịu mất 1).

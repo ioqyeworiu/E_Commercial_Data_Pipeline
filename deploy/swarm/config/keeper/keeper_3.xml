@@ -1,5 +1,5 @@
 <!--
-  keeper_3.xml - ClickHouse Keeper node 3 (server_id=3), chạy trên worker slot=3.
+  keeper_3.xml - ClickHouse Keeper node 3 (server_id=3), chạy trên máy role=storage-3.
   Xem giải thích ở keeper_1.xml; chỉ khác <server_id>.
 -->
 <clickhouse>

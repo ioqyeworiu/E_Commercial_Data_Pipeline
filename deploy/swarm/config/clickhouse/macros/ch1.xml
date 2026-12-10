@@ -1,5 +1,5 @@
 <!--
-  ch1.xml - macros của clickhouse-1 (worker slot=1). Mount: config.d/20-macros.xml
+  ch1.xml - macros của clickhouse-1 (máy role=storage-1). Mount: config.d/20-macros.xml
   Macros {cluster} {shard} {replica} được dùng trong:
     - CREATE DATABASE ... ENGINE=Replicated('/clickhouse/databases/<db>', '{shard}', '{replica}')
     - default_replica_path / default_replica_name (11-keeper.xml)
