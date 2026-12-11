@@ -3,7 +3,7 @@
 Thư mục cấu hình: `deploy/swarm/`. File stack: `deploy/swarm/deploy-compose.yml`.
 Cơ chế nhân bản ClickHouse: [`REPLICATED_DATABASE.md`](REPLICATED_DATABASE.md).
 
-> **Trạng thái**: toàn bộ file được viết, `docker compose config` render được nhưng **chưa deploy thử** (user tự triển khai). Các điểm chưa kiểm chứng đánh dấu ⚠ và tổng hợp ở mục 9.
+> **Trạng thái**: toàn bộ file được viết, `docker stack config` render được nhưng **chưa deploy thử** (user tự triển khai). Các điểm chưa kiểm chứng đánh dấu ⚠ và tổng hợp ở mục 9.
 > Phạm vi: Spark (master ×1 + worker ×3), Kafka ×3, ClickHouse Keeper ×3, ClickHouse ×3, haproxy ×2, Dashboard Streamlit ×2, nginx ×2. Postgres và crawler triển khai sau.
 > **Chỉ nginx mở cổng ra ngoài.** Kafka, ClickHouse, Keeper, Spark, haproxy, dashboard chỉ nằm trong mạng overlay.
 
@@ -263,7 +263,7 @@ Bối cảnh (`docs/DISK_USAGE_REPORT.md`): ở máy dev Windows, Spark spill v�
 ## 7. Hướng dẫn triển khai (theo thứ tự)
 
 ### Bước 0. Chuẩn bị 15 máy
-- Docker ≥ 24 (manager có Docker Compose v2 plugin, và buildx nếu build image tại đó). Mở giữa các node (security group): `2377/tcp`, `7946/tcp+udp`, `4789/udp`. MTU của overlay trên AWS (1500) thường ổn.
+- Docker ≥ 25 (cần `docker stack config`; buildx nếu build image tại manager). Mở giữa các node (security group): `2377/tcp`, `7946/tcp+udp`, `4789/udp`. MTU của overlay trên AWS (1500) thường ổn.
 - Đồng bộ giờ và **múi giờ Việt Nam trên cả 15 máy**:
   ```bash
   sudo timedatectl set-timezone Asia/Ho_Chi_Minh

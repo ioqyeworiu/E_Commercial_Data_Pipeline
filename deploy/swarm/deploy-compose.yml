@@ -13,15 +13,15 @@
 # Cấu hình / dữ liệu / log bind mount ra ${DATA_ROOT} trên chính máy chạy task;
 # riêng checkpoint + trạng thái spark-master nằm trên EFS (${EFS_ROOT}).
 #
-# KHÔNG chạy trực tiếp `docker stack deploy -c deploy-compose.yml` vì stack deploy
-# không đọc ${VAR} từ file env. Dùng scripts/deploy.sh (nạp env/stack.env + env/resources.env
-# rồi `docker compose config | docker stack deploy -c - <stack>`).
+# Deploy bằng scripts/deploy.sh: script nạp env/stack.env + env/resources.env vào môi trường
+# rồi chạy `docker stack deploy -c deploy-compose.yml <stack>` (stack deploy chỉ đọc ${VAR}
+# từ môi trường shell). Không pipe qua `docker compose config` (nó đổi cpus thành số -> lỗi).
 #
 # Giải thích chi tiết từng phần: docs/swarm/SWARM_DEPLOY.md
 # Cơ chế Replicated database:    docs/swarm/REPLICATED_DATABASE.md
 # =============================================================================
 
-# ---------- khối dùng chung (YAML anchor, được compose config bung ra) ----------
+# ---------- khối dùng chung (YAML anchor + merge key, stack deploy tự bung ra) ----------
 x-logging: &default-logging
   driver: json-file
   options:

@@ -2,7 +2,7 @@
 
 Tài liệu chi tiết: [`docs/swarm/SWARM_DEPLOY.md`](../../docs/swarm/SWARM_DEPLOY.md) và [`docs/swarm/REPLICATED_DATABASE.md`](../../docs/swarm/REPLICATED_DATABASE.md).
 
-> **Trạng thái:** viết xong, `docker compose config` render được, **chưa deploy thử**. Registry còn để trống. **Chỉ nginx mở cổng ra ngoài** (80, 8088); mọi thứ khác chỉ trong mạng overlay.
+> **Trạng thái:** viết xong, `docker stack config` render được, **chưa deploy thử**. Registry còn để trống. **Chỉ nginx mở cổng ra ngoài** (80, 8088); mọi thứ khác chỉ trong mạng overlay.
 
 ## 1. Cụm đích (nhãn node `role`, 15 máy)
 
@@ -44,7 +44,7 @@ deploy/swarm/
 
 ## 3. Cách chạy cụm lên
 
-Điều kiện: 15 máy đã trong cùng Swarm và đã gán nhãn `role`; mở giữa các node `2377/tcp`, `7946/tcp+udp`, `4789/udp`; Docker Compose v2 trên manager; một registry mà mọi node pull được; EFS cùng VPC (TCP 2049 mở cho 3 manager + 3 spark-wk).
+Điều kiện: 15 máy đã trong cùng Swarm và đã gán nhãn `role`; mở giữa các node `2377/tcp`, `7946/tcp+udp`, `4789/udp`; Docker CLI ≥ 25 trên manager (có `docker stack config`); một registry mà mọi node pull được; EFS cùng VPC (TCP 2049 mở cho 3 manager + 3 spark-wk).
 
 1. **Kiểm tra nhãn** (manager): `bash scripts/01_label_nodes.sh` (báo thiếu/trùng nhãn `role`).
 2. **Thư mục** (trên TỪNG máy, sudo): `ROLE=manager|spark|storage|none`, ví dụ `sudo ROLE=storage bash scripts/00_prepare_hosts.sh`.
