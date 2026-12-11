@@ -158,12 +158,12 @@ activemq-data/
 *.sage.py
 
 # Environments
-.env
-.envrc
+# .env
+# .envrc
 .venv
-env/
+# env/
 venv/
-ENV/
+# ENV/
 env.bak/
 venv.bak/
 env.test

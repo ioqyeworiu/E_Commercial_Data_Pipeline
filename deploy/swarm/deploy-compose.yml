@@ -40,13 +40,15 @@ x-kafka: &kafka-base
   networks:
     - kafka-net
   healthcheck:
-    test:
-      - CMD-SHELL
-      - /opt/kafka/bin/kafka-broker-api-versions.sh --bootstrap-server localhost:9093 >/dev/null 2>&1 || exit 1
-    interval: 20s
-    timeout: 15s
-    retries: 10
-    start_period: 60s
+    # Chỉ kiểm tra cổng CONTROLLER 9094 đã mở (mở ngay khi tiến trình lên, TRƯỚC khi có quorum).
+    # KHÔNG dùng kafka-broker-api-versions: Swarm chỉ đưa task vào DNS khi healthy, mà broker chỉ
+    # trả lời api-versions khi đã có quorum -> 3 broker không ai thấy tên ai (UnknownHostException
+    # kafka-N) và bị giết/khởi động lại mãi. Dùng bash (/dev/tcp), không có bash thì thử nc.
+    test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9094' 2>/dev/null || nc -z 127.0.0.1 9094"]
+    interval: 15s
+    timeout: 5s
+    retries: 5
+    start_period: 30s
 
 x-keeper: &keeper-base
   image: ${KEEPER_IMAGE}
