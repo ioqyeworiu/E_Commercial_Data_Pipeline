@@ -21,8 +21,7 @@ N_CORES = 12
 RAM_TOTAL_GB = 16.0
 SWAP_TOTAL_GB = 4.0
 
-# base_gb + growth_gb_day * (số ngày kể từ lần dọn gần nhất). Mỗi CLEANUP_DAYS ngày "dọn đĩa" một lần
-# để số liệu không tăng vô hạn.
+# Dung lượng tăng theo ngày, dọn đĩa mỗi CLEANUP_DAYS ngày
 DISKS = {
     "C": {"label": "C:", "total_gb": 164.0, "base_gb": 133.0, "growth_gb_day": 0.35},
     "E": {"label": "E:", "total_gb": 157.0, "base_gb": 76.0, "growth_gb_day": 0.90},
@@ -31,7 +30,7 @@ CLEANUP_DAYS = 21
 VHDX_BASE_GB = 38.0          # docker_data.vhdx nằm trên E:
 VHDX_GROWTH_GB_DAY = 0.55
 
-# tên: (giới hạn CPU, giới hạn RAM MB, CPU nền %, tăng khi có batch %, RAM nền %, RAM tăng khi có batch %)
+# tên: (CPU, RAM MB, CPU nền %, CPU batch %, RAM nền %, RAM batch %)
 CONTAINERS = {
     "clickhouse_server": (2, 3072, 14, 55, 52, 28),
     "kafka_1":           (1, 1024, 11, 25, 88, 4),
@@ -45,9 +44,7 @@ CONTAINERS = {
 BURST_SLOT = 2 * HOUR   # mỗi khung 2 giờ có một đợt "Spark batch"
 
 
-# ---------------------------------------------------------------------------------------------------
-# Nhiễu tất định
-# ---------------------------------------------------------------------------------------------------
+# ---- Nhiễu tất định ----
 def _hash(channel: str, idx: np.ndarray) -> np.ndarray:
     """splitmix64: (kênh, chỉ số nguyên) -> số thực đều trong [0, 1)."""
     key = np.uint64((SEED << 32) ^ zlib.crc32(channel.encode()))
@@ -90,9 +87,7 @@ def _days_since_cleanup(t: np.ndarray) -> np.ndarray:
     return (t % (CLEANUP_DAYS * DAY)) / DAY
 
 
-# ---------------------------------------------------------------------------------------------------
-# Số liệu máy
-# ---------------------------------------------------------------------------------------------------
+# ---- Số liệu máy ----
 def host_metrics(t: np.ndarray) -> pd.DataFrame:
     """Một dòng cho mỗi mốc thời gian trong `t` (epoch giây, số nguyên)."""
     t = np.asarray(t, dtype=np.int64)
@@ -137,7 +132,7 @@ def host_metrics(t: np.ndarray) -> pd.DataFrame:
         out[f"disk_{key}_latency_ms"] = np.clip(
             2.2 + 24 * (b * heavy) ** 2 + 1.1 * _noise(f"lat{key}", t, 50), 0.4, None)
 
-    # vhdx chỉ phình ra, không tự co lại (chỉ nhỏ đi khi nén thủ công, tức lúc "dọn đĩa")
+    # vhdx chỉ phình ra, chỉ nhỏ đi khi nén thủ công
     out["vhdx_gb"] = VHDX_BASE_GB + VHDX_GROWTH_GB_DAY * since
 
     out["net_rx_mbs"] = np.clip(0.8 + 2.4 * day + 6 * b + 0.8 * _noise("rx", t, 40), 0.02, None)
@@ -157,9 +152,7 @@ def uptime_seconds(now: int) -> int:
     return int(now % (5 * DAY))
 
 
-# ---------------------------------------------------------------------------------------------------
-# Container và tiến trình
-# ---------------------------------------------------------------------------------------------------
+# ---- Container và tiến trình ----
 def container_metrics(t: np.ndarray) -> pd.DataFrame:
     """Dạng dài: time, container, cpu_pct (so với giới hạn), mem_mb, mem_limit_mb, mem_pct, cpu_limit."""
     t = np.asarray(t, dtype=np.int64)
@@ -193,7 +186,7 @@ def container_status(now: int) -> pd.DataFrame:
 def top_processes(now: int) -> pd.DataFrame:
     t = np.array([now], dtype=np.int64)
     b = float(burst(t)[0])
-    # tên: (CPU nền %, CPU tăng khi batch %, RAM nền MB, RAM tăng khi batch MB)
+    # tên: (CPU nền %, CPU batch %, RAM nền MB, RAM batch MB)
     procs = {
         "vmmemWSL (Docker)": (9, 55, 5200, 3900),
         "msedge.exe (crawler)": (6.5, 2, 1450, 80),

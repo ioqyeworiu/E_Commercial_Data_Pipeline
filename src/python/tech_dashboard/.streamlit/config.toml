@@ -1,4 +1,4 @@
-# Theme theo src/python/dashboard/.streamlit/config.toml: trắng dịu (mặc định) + bộ màu tối.
+# Theme giống dashboard chính: trắng dịu + bộ màu tối
 [server]
 headless = true
 maxUploadSize = 1

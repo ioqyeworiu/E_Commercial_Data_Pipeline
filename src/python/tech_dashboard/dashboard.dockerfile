@@ -1,5 +1,4 @@
-# Dashboard kỹ thuật. Build context = thư mục này.
-# Toàn bộ code nằm trong image: chạy được mà không cần mount hay service nào khác.
+# Dashboard kỹ thuật, toàn bộ code nằm trong image
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

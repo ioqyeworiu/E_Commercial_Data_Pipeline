@@ -41,9 +41,7 @@ def selected_range() -> str:
     return st.session_state.get("range_key") or ds.DEFAULT_RANGE
 
 
-# ---------------------------------------------------------------------------------------------------
-# Tự làm mới: mỗi trang vẽ trong một fragment, chỉ phần đó chạy lại theo chu kỳ
-# ---------------------------------------------------------------------------------------------------
+# ---- Tự làm mới: mỗi trang vẽ trong một fragment ----
 def live(render: Callable[[int, str], None]) -> None:
     """render(now, range_key) được gọi lại theo chu kỳ chọn ở sidebar."""
     every = st.session_state.get("refresh_s", 10) if st.session_state.get("auto_refresh", True) else None
@@ -60,9 +58,7 @@ def live(render: Callable[[int, str], None]) -> None:
     _body()
 
 
-# ---------------------------------------------------------------------------------------------------
-# CSS (rút gọn từ src/python/dashboard/core/components.py)
-# ---------------------------------------------------------------------------------------------------
+# ---- CSS (rút gọn từ src/python/dashboard/core/components.py) ----
 def inject_css() -> None:
     t = theme.tokens()
     good = theme.STATUS["good"]
@@ -95,8 +91,7 @@ def inject_css() -> None:
     )
 
 
-# Mặc định giao diện sáng (Streamlit tự nó theo hệ điều hành); người xem vẫn đổi được trong menu ⋮ > Settings.
-# Chép từ src/python/dashboard/core/components.py.
+# Mặc định giao diện sáng, chép từ dashboard/core/components.py
 _DEFAULT_LIGHT_JS = """
 <script>
 (() => {
@@ -132,9 +127,7 @@ def default_light_theme() -> None:
     st.html(_DEFAULT_LIGHT_JS, unsafe_allow_javascript=True)
 
 
-# ---------------------------------------------------------------------------------------------------
-# Khối giao diện
-# ---------------------------------------------------------------------------------------------------
+# ---- Khối giao diện ----
 def page_header(title: str, intro: str) -> None:
     st.markdown(f"<h1 class='page-title'>{html.escape(title)}</h1>"
                 f"<p class='page-intro'>{html.escape(intro)}</p>", unsafe_allow_html=True)

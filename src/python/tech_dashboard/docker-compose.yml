@@ -1,4 +1,4 @@
-# Compose riêng, tách khỏi docker-compose.yml ở gốc repo: bật / tắt dashboard này không ảnh hưởng pipeline.
+# Compose riêng, bật / tắt không ảnh hưởng pipeline
 name: tech-dashboard
 
 services:
