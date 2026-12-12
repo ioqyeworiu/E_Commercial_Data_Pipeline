@@ -62,10 +62,13 @@ x-keeper: &keeper-base
       soft: 262144
       hard: 262144
   healthcheck:
-    # four-letter-word "ruok" -> "imok"; dùng /dev/tcp để không phụ thuộc nc
+    # Chỉ kiểm tra cổng RAFT 9234 đã nghe (mở ngay khi tiến trình lên, TRƯỚC khi có quorum).
+    # KHÔNG dùng ruok ở 9181: cổng client chỉ mở sau khi có quorum -> vòng chờ nhau (Swarm chỉ đưa
+    # task vào DNS khi healthy, mà quorum cần các keeper thấy tên nhau). /dev/tcp cũng không dùng
+    # được vì /bin/sh của image không hỗ trợ ("can't create /dev/tcp/...: nonexistent directory").
     test:
       - CMD-SHELL
-      - exec 3<>/dev/tcp/127.0.0.1/9181 && echo ruok >&3 && read -t 3 -u 3 r && [ "$$r" = "imok" ]
+      - nc -z 127.0.0.1 9234
     interval: 20s
     timeout: 10s
     retries: 10
