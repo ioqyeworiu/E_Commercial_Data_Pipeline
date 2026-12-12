@@ -13,8 +13,7 @@ CLICKHOUSE_USER = "clickhouse"
 CLICKHOUSE_PASSWORD = "123456"  # phải là chuỗi
 CHECKPOINT_DIR = "/tmp/checkpoint/product_changes_v2"  # đổi checkpoint mới để đọc lại Kafka từ đầu
 
-# ====== BỘ LỌC NGÀNH THỜI TRANG ======
-# Từ khóa nhận diện ngành thời trang (so khớp trên category_tree, đã lower-case)
+# ====== BỘ LỌC NGÀNH THỜI TRANG ====== từ khóa trên category_tree
 FASHION_KEYWORDS = [
     "thời trang",
     # Quần áo (nữ, nam, trẻ em)
@@ -31,7 +30,7 @@ FASHION_KEYWORDS = [
     "đồng hồ", "trang sức", "vòng", "nhẫn", "dây chuyền", "khuyên tai", "bông tai", "lắc tay",
 ]
 
-# Từ khóa loại trừ (tránh nhầm với phụ kiện điện thoại, đồng hồ thông minh...)
+# Từ khóa loại trừ (phụ kiện điện thoại, đồng hồ thông minh...)
 EXCLUDE_KEYWORDS = [
     "điện thoại", "máy tính", "laptop", "máy ảnh", "tai nghe", "sạc", "ốp lưng",
     "smartwatch", "đồng hồ treo tường", "đồng hồ để bàn",
@@ -65,9 +64,7 @@ raw = (
     .load()
 )
 
-# ====== 2. PARSE JSON ======
-# Mỗi message là 1 MẢNG [{...}]. Cho mọi cột là String rồi tự ép kiểu.
-# Không khai báo additionalInfo => tự động bị bỏ.
+# ====== 2. PARSE JSON ====== mọi cột là String rồi tự ép kiểu
 item_schema = StructType([
     StructField("urlId", StringType()),
     StructField("title", StringType()),
@@ -141,7 +138,7 @@ clean = (
     .dropna(subset=["url_id", "sell_price", "sold", "discount"])
     # Giá trị vô lý => bỏ dòng
     .filter((F.col("sell_price") > 0) & (F.col("sold") >= 0) & (F.col("title") != ""))
-    # >>> CHỈ GIỮ NGÀNH THỜI TRANG (lọc trên category_tree, không lọc trên title) <<<
+    # >>> CHỈ GIỮ NGÀNH THỜI TRANG (lọc trên category_tree) <<<
     .filter(
         F.lower(F.col("category_tree")).rlike(FASHION_REGEX)
         & ~F.lower(F.col("category_tree")).rlike(EXCLUDE_REGEX)

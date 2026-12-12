@@ -1,6 +1,4 @@
--- F3. 1 dòng / lần đổi giá bán HOẶC giá gốc.
--- Bắt cả trường hợp giá bán giữ nguyên nhưng giá gốc bị nâng lên để % giảm trông lớn hơn
--- (is_list_price_inflated) -> dùng để phát hiện "giảm giá ảo" trước các ngày sale.
+-- F3. 1 dòng / lần đổi giá bán hoặc giá gốc
 INSERT INTO gold_fact_price_change (
     product_id,
     changed_at,
@@ -33,7 +31,7 @@ obs AS (
     FROM gold_fact_product_snapshot FINAL
     WINDOW w AS (PARTITION BY product_id ORDER BY observed_at)
 ),
--- Điểm bắt đầu của mỗi mức giá (kể cả lần quan sát đầu tiên) -> lag cho biết mức giá cũ bắt đầu từ khi nào
+-- Điểm bắt đầu của mỗi mức giá
 segments AS (
     SELECT
         *,

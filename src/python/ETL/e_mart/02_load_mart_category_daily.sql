@@ -1,6 +1,4 @@
--- M2. 1 dòng / ngày / category (leaf). Chạy sau 01.
--- Nguồn: F2 (bán, giá, rating), F3 (đổi giá), gold_dim_category, mart_kpi_daily (lịch + is_reliable_day).
--- Sản phẩm được gán cho category CUỐI NGÀY (category_key của F2).
+-- M2. 1 dòng / ngày / category leaf. Chạy sau 01
 DROP TABLE IF EXISTS mart_category_daily__stage;
 CREATE TABLE mart_category_daily__stage AS mart_category_daily;
 

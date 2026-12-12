@@ -73,9 +73,7 @@ def clear_cache() -> None:
         fn.clear()
 
 
-# ---------------------------------------------------------------------------------------------------
-# Truy vấn meta: giá trị cho bộ lọc
-# ---------------------------------------------------------------------------------------------------
+# ---- Truy vấn meta: giá trị cho bộ lọc ----
 @st.cache_data(ttl=CACHE_TTL, show_spinner=False)
 def date_bounds() -> tuple[dt.date, dt.date, int]:
     """Ngày tin cậy đầu / cuối trong mart_kpi_daily và số ngày tin cậy."""

@@ -1,28 +1,5 @@
 #!/usr/bin/env bash
-# =====================================================================================
-# Đo hiệu năng các loader bronze bằng SQL (../load_bronze_*.sql) và so kết quả với bảng bronze do Spark tạo.
-# Chạy từ Git Bash (Windows) hoặc Linux, cần container clickhouse_server:
-#   bash src/python/ETL/b_bronze/sql/bench/run_bench.sh            # đo tất cả (~25-30 phút với bộ test 10 triệu dòng)
-#   RUNS=1 REPS=1 bash src/python/ETL/b_bronze/sql/bench/run_bench.sh   # chạy nhanh
-#   STAGES="loader_mt fn review" bash src/python/ETL/b_bronze/sql/bench/run_bench.sh   # chỉ vài bước
-#   Các bước: dedup loader_null loader_mt threads fn review compare (mặc định: tất cả)
-#
-# Máy chỉ có ~7,6 GB RAM cho WSL. Nên tắt bớt ứng dụng khác trước khi đo. Lần đo 16/11 bị Claude Code dừng
-# ở bước loader_mt vì RAM của máy (không phải của ClickHouse) xuống quá thấp. Khi máy ít RAM, chạy từng nhóm
-# bước với cùng RUN_ID để gom chung 1 bộ kết quả:
-#   RUN_ID=20261116_223752 STAGES="loader_mt" bash .../run_bench.sh ; RUN_ID=20261116_223752 STAGES="fn" bash .../run_bench.sh
-#   (không chạy lại cùng 1 bước với cùng RUN_ID: các câu cùng nhãn sẽ bị cộng dồn trong summary.csv)
-#
-# KHÔNG đụng bronze thật. Loader được đổi bảng đích (sed) sang:
-#   bronze_*__sqlbench : MergeTree, cùng cấu trúc bronze  -> đo trọn vẹn (đọc + loại trùng + chuẩn hoá + ghi part + merge)
-#   bronze_*__sqlnull  : ENGINE = Null                    -> đo phần đọc + loại trùng + chuẩn hoá, bỏ phần ghi đĩa
-# Hai bảng này bị xoá khi chạy xong (KEEP_TABLES=1 để giữ lại). UDF bronze_* được cài lại (CREATE OR REPLACE) và giữ nguyên.
-# Mỗi câu lệnh được gắn log_comment = bronze_sql_bench:<RUN_ID>:<nhãn>; số đo lấy từ system.query_log / part_log.
-# Kết quả: results/<RUN_ID>_*.csv / .txt (đường dẫn in ở cuối).
-#
-# Biến môi trường: CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, CLICKHOUSE_DB, RUNS (3), REPS (2), OUT_DIR, KEEP_TABLES,
-#                  STAGES, RUN_ID, REPORT_ONLY
-# =====================================================================================
+# Đo loader bronze bằng SQL và so với Spark (biến: RUNS, REPS, STAGES)
 set -euo pipefail
 export MSYS_NO_PATHCONV=1
 
@@ -33,8 +10,7 @@ CH_PASSWORD="${CLICKHOUSE_PASSWORD:-123456}"
 CH_DB="${CLICKHOUSE_DB:-ecommercial_warehouse}"
 RUNS="${RUNS:-3}"     # số lần chạy mỗi loader
 REPS="${REPS:-2}"     # số lần chạy mỗi câu đo thành phần (lấy min)
-# REPORT_ONLY=<RUN_ID>: chỉ xuất lại số đo của lần chạy đó.
-# RUN_ID=<id>: cho nhiều lần gọi (mỗi lần vài STAGES) ghi chung 1 bộ kết quả; wall.csv được nối thêm.
+# REPORT_ONLY chỉ xuất lại số đo, RUN_ID gom nhiều lần gọi
 RUN_ID="${REPORT_ONLY:-${RUN_ID:-$(date +%Y%m%d_%H%M%S)}}"
 OUT_DIR="${OUT_DIR:-$HERE/results}"
 mkdir -p "$OUT_DIR"
@@ -48,7 +24,7 @@ RAW_R_COLS="idempotency_key, url_id, user_name, joined_duration, reviewed, thank
 RAW_R_ANY="any(url_id), any(user_name), any(joined_duration), any(reviewed), any(thank_received), any(star_score), any(status), any(comment), any(images_urls), any(rated_at), any(use_time), any(prod_properties), any(observed_at)"
 
 # ---------------------------------------------------------------- helpers
-q() {   # q <nhãn> [tham số client...] < sql : chạy SQL từ stdin, gắn nhãn vào query_log
+q() {   # q <nhãn> < sql: chạy SQL, gắn nhãn vào query_log
     local label=$1; shift
     docker exec -i clickhouse_server clickhouse-client --user="$CH_USER" --password="$CH_PASSWORD" -d "$CH_DB" \
         --multiquery --log_comment="bronze_sql_bench:$RUN_ID:$label" "$@"
@@ -56,7 +32,7 @@ q() {   # q <nhãn> [tham số client...] < sql : chạy SQL từ stdin, gắn n
 qs() {  # câu lệnh ngắn, không gắn nhãn
     docker exec clickhouse_server clickhouse-client --user="$CH_USER" --password="$CH_PASSWORD" -d "$CH_DB" -q "$1"
 }
-timed() {   # timed <nhãn> lệnh... : ghi thời gian thực (phía client) vào $WALL, lỗi không dừng script
+timed() {   # timed <nhãn> lệnh: ghi thời gian thực vào $WALL
     local label=$1; shift
     local t0 t1 st=ok
     t0=$(date +%s.%N)
@@ -68,7 +44,7 @@ run_q() {   # run_q <nhãn> <sql> [tham số client...]
     local label=$1 sql=$2; shift 2
     printf '%s\n' "$sql" | timed "$label" q "$label" "$@"
 }
-loader_sql() {   # loader_sql product|review sqlbench|sqlnull : in loader với bảng đích đã đổi tên
+loader_sql() {   # in loader với bảng đích đã đổi tên
     local kind=$1 suffix=$2 tbl file
     if [ "$kind" = product ]; then tbl=bronze_product_snapshot; else tbl=bronze_user_review; fi
     file="$SQL_DIR/load_bronze_${kind}_snapshot.sql"
@@ -121,7 +97,7 @@ run_q p_warmup "SELECT $RAW_P_COLS FROM raw_product_snapshot FORMAT Null"
 for r in $(seq 1 "$REPS"); do
     run_q "p_scan_r$r" "SELECT $RAW_P_COLS FROM raw_product_snapshot FORMAT Null"
 
-    # D1 = câu RAW_DEDUP_QUERY của job Spark đã commit (cityHash64, subquery nhúng 2 lần)
+    # D1 = RAW_DEDUP_QUERY đã commit (cityHash64)
     run_q "p_dedup_d1_spark_hash_r$r" "
 SELECT $RAW_P_COLS FROM raw_product_snapshot
 WHERE cityHash64(idempotency_key) NOT IN (SELECT h FROM (SELECT cityHash64(idempotency_key) AS h FROM raw_product_snapshot) GROUP BY h HAVING count() > 1)
@@ -131,7 +107,7 @@ WHERE cityHash64(idempotency_key) IN (SELECT h FROM (SELECT cityHash64(idempoten
 GROUP BY idempotency_key
 FORMAT Null"
 
-    # D2 = bản local hiện tại của job Spark (so trực tiếp chuỗi idempotency_key, không hash)
+    # D2 = bản local (so thẳng idempotency_key)
     run_q "p_dedup_d2_spark_rawkey_r$r" "
 SELECT $RAW_P_COLS FROM raw_product_snapshot
 WHERE idempotency_key NOT IN (SELECT h FROM (SELECT idempotency_key AS h FROM raw_product_snapshot) GROUP BY h HAVING count() > 1)
@@ -153,10 +129,10 @@ GROUP BY idempotency_key
 FORMAT Null;
 DROP TABLE bronze_bench__dup_hash;"
 
-    # D4 = LIMIT 1 BY (cách viết ngắn nhất, giữ cả tập 10 triệu key trong bộ nhớ)
+    # D4 = LIMIT 1 BY
     run_q "p_dedup_d4_limit_by_r$r" "SELECT $RAW_P_COLS FROM raw_product_snapshot LIMIT 1 BY idempotency_key FORMAT Null"
 
-    # D5 = GROUP BY toàn bộ (tương đương dropDuplicates của Spark), cho spill từ 300 MB như run_test_pipeline.sh
+    # D5 = GROUP BY toàn bộ (như dropDuplicates)
     run_q "p_dedup_d5_group_by_r$r" "SELECT idempotency_key, $RAW_P_ANY FROM raw_product_snapshot GROUP BY idempotency_key FORMAT Null" \
         --max_bytes_before_external_group_by=300000000
 done
@@ -314,8 +290,7 @@ qs "SELECT splitByChar(':', log_comment)[3] AS label, type, query_kind,
     ORDER BY event_time_microseconds
     FORMAT CSVWithNames" > "$OUT_DIR/${RUN_ID}_queries.csv"
 
-# Tổng hợp: 1 lần chạy = tổng các câu lệnh cùng nhãn (loader có DROP / CREATE Set / INSERT / DROP) ;
-# hậu tố _rN là số lần lặp -> gộp thành min / median / max
+# Tổng hợp theo nhãn, gộp các lần lặp _rN thành min / median / max
 qs "WITH per_run AS (
         SELECT splitByChar(':', log_comment)[3] AS label,
                sum(query_duration_ms) / 1000 AS sec,
@@ -335,7 +310,7 @@ qs "WITH per_run AS (
     ORDER BY name
     FORMAT CSVWithNames" > "$OUT_DIR/${RUN_ID}_summary.csv"
 
-# Chi phí riêng của từng hàm = CPU(câu có hàm) - CPU(chỉ đọc cột), lấy min trên các lần lặp
+# Chi phí riêng của từng hàm = CPU có hàm trừ CPU chỉ đọc cột
 qs "WITH m AS (
         SELECT replaceRegexpOne(splitByChar(':', log_comment)[3], '_r[0-9]+\$', '') AS base,
                min(query_duration_ms) / 1000 AS sec,

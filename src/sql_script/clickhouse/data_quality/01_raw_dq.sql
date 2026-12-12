@@ -1,32 +1,8 @@
--- =====================================================================================
--- DATA QUALITY - TẦNG RAW (raw_product_snapshot, raw_user_review)
--- Raw giữ nguyên chuỗi từ crawler, nên đây là nơi đo lỗi của NGUỒN (trang web, selector, crawler).
---
---   R01 volume        Khối lượng theo ngày: ngày không có dòng nào hoặc tụt < 50% trung vị
---   R02 timeliness    Độ tươi: số giờ từ lần crawl mới nhất đến hiện tại
---   R03 completeness  Thiếu giá trị theo từng cột, ngưỡng theo mức quan trọng của cột
---   R04 completeness  Selector failure: nhiều trường lõi cùng thiếu trên 1 dòng (trang render lỗi)
---   R05 validity      Sai định dạng (giá, %, bộ đếm, điểm, chuỗi thời lượng của review)
---   R06 validity /    observed_at: không đọc được, không đúng ISO-8601, ngoài khoảng hợp lý ;
---       consistency / ingested_at < observed_at (lệch đồng hồ) ; độ trễ crawl -> ClickHouse p95
---       timeliness
---   R07 uniqueness    Dòng trùng idempotency_key, nội dung giống hệt (Kafka gửi lại, bronze phải loại)
---   R08 uniqueness    Va chạm khóa: cùng idempotency_key nhưng NỘI DUNG KHÁC -> dropDuplicates làm mất dữ liệu
---   R08b completeness Review: tỉ lệ lần crawl chỉ có đúng 1 review (chỉ xét dữ liệu thật, xem ghi chú ở check)
---   R09 validity /    Review: status ngoài miền, status lệch star_score, JSON mảng lỗi, ảnh chưa phải URL
---       consistency
---   R10 integrity     idempotency_key tính lại từ (url_id, observed_at) phải khớp khóa đã lưu: khóa tất định
---                     thì Spark đọc lại Kafka (restart, mất checkpoint) vẫn sinh đúng khóa cũ và bị loại trùng
---
--- Chạy: bash run_dq.sh raw   (hoặc clickhouse-client --param_run_id=manual --multiquery < 01_raw_dq.sql)
--- Ước tính trên 10 triệu dòng: vài chục giây đến ~2 phút. R07/R08 nặng nhất (GROUP BY 10 triệu khóa).
--- =====================================================================================
+-- DQ tầng raw: R01 đến R10 (danh mục check ở README)
 
 
 
--- ---------------------------------------------------------------- R01 khối lượng theo ngày
--- Ngày đầu và cuối kỳ crawl thường thiếu giờ nên không xét "tụt". Ngày ở giữa mà không có dòng nào
--- (crawler chết) được tính bằng cách so số ngày lịch với số ngày có dữ liệu.
+-- ---- R01 khối lượng theo ngày ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -62,8 +38,7 @@ GROUP BY tbl, scope, d_min, d_max;
 
 
 
--- ---------------------------------------------------------------- R02 độ tươi
--- Crawler chạy liên tục thì lần crawl mới nhất phải trong vòng vài giờ.
+-- ---- R02 độ tươi ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -82,11 +57,7 @@ FROM (
 
 
 
--- ---------------------------------------------------------------- R03 thiếu giá trị theo cột
--- Ngưỡng (warn / fail %) theo mức quan trọng:
---   cột lõi      0,5 / 2   : không có thì dòng vô dụng (khóa, thời điểm, giá bán, tên, danh mục)
---   cột quan trọng 5 / 20  : thiếu làm sai phân tích (seller, brand, đã bán ...)
---   cột tùy chọn  INFO     : nguồn được phép để trống (giá gốc khi không giảm, xuất xứ, bảo hành, rating khi chưa có đánh giá)
+-- ---- R03 thiếu giá trị theo cột ---- ngưỡng theo mức quan trọng
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -140,8 +111,7 @@ ARRAY JOIN [
     ('additional_info',  m_additional_info,  0,   -1, 'tùy chọn')
 ] AS c;
 
--- comment: Tiki cho phép review chỉ có sao, nên comment trống một phần là bình thường.
--- Nhưng trống gần như 100% là dấu hiệu selector của comment_crawler không lấy được nội dung -> FAIL ở 95%.
+-- comment trống gần 100% là lỗi selector, FAIL ở 95%
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -185,9 +155,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- R04 selector failure
--- 1 trường trống là chuyện thường của dữ liệu web ; >= 3 trong 5 trường lõi cùng trống trên 1 dòng
--- gần như chắc chắn là trang chưa render xong / bị chặn / selector đổi -> dòng rác.
+-- ---- R04 selector failure ---- 3 trên 5 trường lõi cùng trống
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -223,11 +191,7 @@ GROUP BY scope;
 
 
 
--- ---------------------------------------------------------------- R05 sai định dạng
--- Chỉ xét ô KHÔNG thiếu (ô thiếu đã đo ở R03). Regex mô tả mọi dạng hợp lệ đã thấy trên Tiki:
---   giá '173.700₫' / '430000' ; giảm giá '-20%' ; đã bán '759' / '1k' / 'Đã bán 1,2k+' ;
---   bộ đếm '(819 đánh giá)' / '(37.5k+ đánh giá)' / '(5.6tr+ đánh giá)'.
--- 'Liên hệ' và 'Chưa có đánh giá' là giá trị giữ chỗ HỢP LỆ của nguồn -> không tính lỗi, chỉ đếm ở note.
+-- ---- R05 sai định dạng ---- chỉ xét ô không thiếu
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -293,9 +257,7 @@ GROUP BY col, scope;
 
 
 
--- ---------------------------------------------------------------- R06 thời gian (observed_at, ingested_at)
--- observed_at là mốc thời gian NGHIỆP VỤ của toàn pipeline (CLAUDE.md), nên phải đọc được, có múi giờ,
--- và không sau thời điểm ClickHouse nhận dòng. Độ trễ = ingested_at - observed_at (crawler -> Kafka -> Spark -> CH).
+-- ---- R06 thời gian (observed_at, ingested_at) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -346,12 +308,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- R07 + R08 trùng / va chạm idempotency_key
--- Gom theo idempotency_key (đúng khóa mà Spark dùng để loại trùng). Trong mỗi nhóm so hash nội dung:
---   min(hash) = max(hash) -> các bản giống hệt (Kafka gửi lại / Spark đọc lại sau restart) -> R07, bronze loại được.
---   min(hash) != max(hash) -> CÙNG khóa nhưng KHÁC nội dung -> R08: khóa không đủ phân biệt bản ghi,
---                            dropDuplicates giữ ngẫu nhiên 1 bản và làm MẤT các bản còn lại.
--- Chỉ giữ số (url_id, observed_at dạng DateTime64) trong mỗi nhóm để 10 triệu nhóm vẫn vừa RAM.
+-- ---- R07 + R08 trùng / va chạm idempotency_key ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -385,9 +342,7 @@ FROM (
                any(toInt64OrZero(url_id)), any(dq_ts(observed_at)), count(),
                min(content_hash), max(content_hash)
         FROM (
-            -- Review: chỉ băm các trường ỔN ĐỊNH giữa 2 lần crawl. rated_at / use_time là thời gian tương đối,
-            -- joined_duration / reviewed / thank_received đổi theo thời gian -> crawl lại cùng review không
-            -- phải va chạm khóa (sửa 2026-11-28 cùng với khóa mới của job raw review).
+            -- Review: chỉ băm các trường ổn định giữa 2 lần crawl
             SELECT idempotency_key, url_id, observed_at,
                    cityHash64(user_name, star_score, comment, status, images_urls, prod_properties) AS content_hash
             FROM raw_user_review
@@ -407,13 +362,7 @@ ARRAY JOIN [
                ' không đủ phân biệt bản ghi'))
 ] AS c;
 
--- R08b. comment_crawler gán CÙNG observed_at cho mọi review của 1 lần crawl trang. Trước 2026-11-28
--- idempotency_key của review = sha2(url_id, observed_at), Spark loại trùng theo khóa này TRƯỚC khi ghi raw,
--- nên các review bị gộp nhầm không còn để R08 thấy. Dấu vết duy nhất: mọi lần crawl chỉ còn đúng 1 review.
--- Từ khi khóa = sha2(url_id, user_name, comment, star_score, prod_properties), check này là BẢO VỆ HỒI QUY:
--- nếu khóa quay lại dạng cũ thì tỉ lệ vọt lên ~100% (dữ liệu thật trung bình ~5,5 review / lần crawl).
--- Chỉ xét dữ liệu thật: bộ sinh test cho mỗi review 1 observed_at riêng, nên không phản ánh hành vi crawler.
--- WARN (không FAIL) vì sản phẩm ít review cũng có thể chỉ có 1 review ; cần >= 5 lần crawl mới kết luận.
+-- R08b. Bảo vệ hồi quy cho khóa review (chỉ dữ liệu thật)
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -431,10 +380,7 @@ HAVING crawls >= 5;
 
 
 
--- ---------------------------------------------------------------- R09 review: miền giá trị và nhất quán
--- status <-> star_score: Tiki hiển thị nhãn theo số sao (5 cực kì hài lòng ... 1 rất không hài lòng).
--- images_urls hiện lưu nguyên thuộc tính CSS 'background-image: url("...")' chứ chưa phải URL ->
--- R09e báo WARN để nhắc bóc URL trước khi dùng (gold chỉ đếm số ảnh nên chưa bị ảnh hưởng).
+-- ---- R09 review: miền giá trị và nhất quán ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -479,15 +425,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- R10 idempotency_key tất định
--- Spark, trên giá trị đã trim (NULL -> '<NULL>'):
---   sản phẩm: idempotency_key = sha2(concat_ws('\u0001', url_id, observed_at), 256)
---   review  : idempotency_key = sha2(concat_ws('\u0001', url_id, user_name, comment, star_score, prod_properties), 256)
---             (từ 2026-11-28 ; review nạp bằng job cũ dùng khóa (url_id, observed_at) nên sẽ lệch tới khi nạp lại raw)
--- Tính lại ở đây và so với khóa đã lưu. Lệch nghĩa là cách sinh khóa đã đổi giữa các phiên bản job
--- (hoặc khóa sinh từ dữ liệu khác dữ liệu được lưu) -> lần đọc lại Kafka sẽ ra khóa mới và lọt bản trùng.
--- Giới hạn: trường NULL ở Spark được băm thành '<NULL>' nhưng lưu thành '' (cột String không Nullable), nên
--- message thiếu hẳn một trường sẽ lệch ; crawler luôn gửi đủ khóa JSON nên trường hợp này hiếm.
+-- ---- R10 idempotency_key tất định ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT

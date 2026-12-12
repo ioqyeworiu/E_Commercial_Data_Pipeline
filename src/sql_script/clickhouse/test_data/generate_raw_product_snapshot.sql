@@ -1,23 +1,4 @@
--- =====================================================================================
--- Sinh dữ liệu TEST cho raw_product_snapshot
---   50.000 sản phẩm x 200 lần crawl = 10.000.000 dòng
---   + 50.000 dòng lặp nguyên bản (mô phỏng Kafka gửi lại -> bronze phải loại bằng idempotency_key)
---
--- url_id >= 1.000.000 để tách khỏi dữ liệu crawl thật (xóa bằng cleanup_test_data.sql).
--- Khoảng thời gian 2026-10-08 -> 2026-11-12, có 2 ngày sale 10.10 và 11.11.
--- Chuỗi giữ đúng định dạng crawler thật: '151050₫', '-10%', '(9.9k+ đánh giá)', 'Chưa có đánh giá',
--- observed_at dạng ISO '2026-10-08T03:12:45.123456+07:00'.
--- Mọi giá trị "ngẫu nhiên" đều là cityHash64(sản phẩm, ...) nên chạy lại cho ra đúng dữ liệu cũ.
---
--- Hành vi được cài sẵn để kiểm tra các tầng sau:
---   - mức giảm giá đổi theo từng đoạn ~4 ngày ; 60% sản phẩm sale >= 30% vào 10.10 và 11.11
---   - 10% sản phẩm "giảm giá ảo": 04/11 -> 11/11 nâng giá gốc x1,4 rồi ghi "-30%" (giá bán gần như không đổi)
---   - 20% sản phẩm tăng giá 8% sau ngày thứ 20
---   - sold lũy kế tăng dần, ngày sale bán gấp 4 ; product_rate_cnt = sold x hệ số
---   - 3% sản phẩm đổi title giữa kỳ (SCD2)
---   - brand viết nhiều kiểu (HOA / thường / ' Official' / ' Chính Hãng') ; 30% thiếu brand_origin
---   - dữ liệu lỗi: sell_price rỗng / 'Liên hệ', sold rỗng, category rỗng, made_in rỗng, seller rỗng
--- =====================================================================================
+-- Sinh dữ liệu TEST raw_product_snapshot: 50k sản phẩm x 200 lần crawl
 INSERT INTO raw_product_snapshot (
     url_id, title, brand, price, discount, sell_price, sold, product_rate, product_rate_cnt,
     category_tree, brand_origin, made_in, warranty, description, seller, seller_rate, seller_rate_cnt,
@@ -46,9 +27,7 @@ FROM (
         15120 AS obs_interval,                                   -- 35 ngày / 200 lần crawl = 4,2 giờ
         toDateTime('2026-10-10 00:00:00', 'Asia/Ho_Chi_Minh') AS sale_1,
         toDateTime('2026-11-11 00:00:00', 'Asia/Ho_Chi_Minh') AS sale_2,
-        -- 125 category_tree của dữ liệu crawl thật (chụp ngày 2026-11-14), nhúng cố định để bộ sinh
-        -- không phụ thuộc vào raw: vẫn đúng khi raw đã TRUNCATE và cho kết quả giống hệt các lần trước
-        -- (cùng thứ tự với arraySort(groupUniqArray(category_tree)) trên 251 dòng thật)
+        -- 125 category_tree thật nhúng cố định (chụp 2026-11-14)
         [
             'Balo và Vali > Balo > Balo & túi chống sốc > Túi chống sốc',
             'Balo và Vali > Balo > Balo laptop',
@@ -225,7 +204,7 @@ FROM (
             concat(seller_prefix[1 + si % 8], ' ', syl_a[1 + intDiv(si, 8) % 30],
                    syl_b[1 + intDiv(si, 240) % 10], syl_c[1 + intDiv(si, 2400) % 10])
         ) AS seller_raw,
-        -- rating của seller suy ra từ tên seller -> cùng seller có cùng rating ở mọi sản phẩm
+        -- Rating seller suy ra từ tên seller
         (cityHash64(seller_raw, 'seller_u') % 1000000) / 1e6 AS su,
         multiIf(seller_raw = 'Tiki Trading', 5600000, su > 0.95, 0,
                 toUInt64(least(20 / greatest(su, 0.00001), 3000000))) AS seller_cnt_base,
@@ -290,7 +269,7 @@ FROM (
         concat(formatDateTime(t, '%Y-%m-%dT%H:%i:%S'), '.',
                leftPad(toString(cityHash64(p, k, 'micro') % 1000000), 6, '0'), '+07:00') AS observed_at_raw,
         t + toIntervalSecond(5 + cityHash64(p, k, 'lag') % 115) AS ingested_at_raw,
-        -- giống load_raw_product_snapshot.py: sha2(concat_ws('\u0001', url_id, observed_at), 256)
+        -- Giống idempotency_key của load_raw_product_snapshot.py
         lower(hex(SHA256(concat(url_id_str, '\x01', observed_at_raw)))) AS idempotency_key_raw
     FROM (
         SELECT number AS n, intDiv(number, 200) AS p, number % 200 AS k

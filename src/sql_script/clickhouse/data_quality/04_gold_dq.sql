@@ -1,31 +1,8 @@
--- =====================================================================================
--- DATA QUALITY - TẦNG GOLD (star schema, xem GOLD_LAYER.md)
--- Mọi bảng gold là ReplacingMergeTree -> luôn đọc bằng FINAL. Mỗi fact được quét 1 lần, các check của
--- fact đó tính chung trong lần quét.
---
---   G01 uniqueness      Grain: khóa trùng sau FINAL (phải 0) ; tỉ lệ dòng chưa merge trước FINAL (INFO)
---   G02 integrity       Khóa ngoại của 5 fact không có trong dimension (kể cả date_key -> gold_dim_date)
---   G02b completeness   Tỉ lệ fact trỏ vào unknown member (brand / seller / danh mục không rõ)
---   G03 consistency     SCD2 gold_dim_product: đúng 1 version current, version_no liên tục, valid_to nối tiếp
---                       valid_from của version sau ; snapshot nằm ngoài khoảng hiệu lực của version nó trỏ tới
---   G04 reconciliation  silver -> F1 (tập khóa), F1 -> F2 (số lần quan sát / ngày), số dòng dimension so với
---                       nguồn, F4 so với số review khác nhau ở bronze, F2 -> F5 (tổng bán / doanh thu)
---   G05 validity        F1: giá gốc < giá bán, discount_amount / % sai, date_key / hour lệch observed_at ...
---   G06 consistency     F2: open / close / avg ngoài [min, max], revenue_est sai, units_sold_est NULL sai ngày,
---                       bộ đếm cuối ngày giảm, ngày không crawl (days_since_prev_obs > 1)
---   G07 consistency     F3: direction lệch dấu, thay đổi rỗng, change_amount / % sai, đổi giá giả do giá = 0
---   G08 consistency     F4: cờ positive / negative / has_image lệch, thiếu sao / ngày / sản phẩm, ngày review sau ngày crawl
---   G09 consistency     F5: active_products, tổng bán lệch so với F1 / F2 ; seller_rate ngoài [0,5]
---   G10 validity        gold_dim_date: lịch liền mạch, thuộc tính ngày đúng
---
--- Chạy: bash run_dq.sh gold
--- =====================================================================================
+-- DQ tầng gold: G01 đến G10, đọc bằng FINAL (danh mục ở README)
 
 
 
--- ---------------------------------------------------------------- G01 grain
--- ORDER BY của ReplacingMergeTree chính là grain, nên sau FINAL khóa trùng chỉ còn khi grain bị khai báo sai
--- hoặc partition key không suy ra từ ORDER BY (dòng trùng nằm khác partition thì không được gộp).
+-- ---- G01 grain ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -129,9 +106,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- F2: G02 + G06
--- units_sold_est = NULL đúng ở ngày quan sát ĐẦU TIÊN của mỗi sản phẩm (chưa có mốc), không ở ngày nào khác.
--- sold_eod, rating_cnt_eod là max lũy kế (GOLD_LAYER 13.16) nên không bao giờ được giảm so với ngày trước.
+-- ---- F2: G02 + G06 ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -254,9 +229,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- F4: G02 + G08
--- product_key = '' (review của sản phẩm chưa có snapshot) và review_date_key = 0 (không biết ngày) được đo
--- riêng ở G08, nên G02 chỉ xét các khóa có giá trị.
+-- ---- F4: G02 + G08 ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -308,8 +281,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- F5: G02 + G09
--- F5 lấy active_products từ F1 và lượng bán / doanh thu từ F2 -> tính lại độc lập rồi so.
+-- ---- F5: G02 + G09 ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -352,9 +324,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- G03 SCD2 gold_dim_product
--- Loader 05: version_no = row_number theo valid_from ; valid_to = valid_from của version kế tiếp ;
--- is_current = (valid_to IS NULL). Kiểm tra đúng các bất biến đó trên kết quả.
+-- ---- G03 SCD2 gold_dim_product ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -394,9 +364,7 @@ ARRAY JOIN [
     ('G03d', 'valid_to của version không nối tiếp valid_from của version sau', 'valid_to', f_chain, s_chain, 'khoảng hiệu lực bị hở / chồng')
 ] AS c;
 
--- G03e. Snapshot (F1) trỏ vào version mà observed_at nằm ngoài [valid_from, valid_to).
--- Xảy ra khi thuộc tính quay lại giá trị cũ (A -> B -> A): product_sk là hash thuộc tính nên lần A thứ 2 dùng lại
--- khóa của version đã đóng. Không sai khóa, nhưng truy vấn "thuộc tính tại thời điểm" theo khoảng hiệu lực sẽ lệch.
+-- G03e. Snapshot nằm ngoài khoảng hiệu lực của version nó trỏ tới
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -415,8 +383,7 @@ GROUP BY scope;
 
 
 
--- ---------------------------------------------------------------- G04 đối soát silver / bronze -> gold
--- G04a: tập lần crawl của F1 = tập (url_id, observed_at) của silver_snapshot (url_id > 0 như loader 07).
+-- ---- G04 đối soát silver / bronze sang gold ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -448,7 +415,7 @@ ARRAY JOIN [
     ('G04b', 'Lần crawl ở F1 không có ở silver_snapshot (orphan, gold chưa dựng lại)', gold_keys, orphan, s_orphan, '')
 ] AS c;
 
--- G04c: mỗi (sản phẩm, ngày) của F1 có đúng 1 dòng F2 với n_observations = số lần crawl trong ngày.
+-- G04c: mỗi (sản phẩm, ngày) của F1 có đúng 1 dòng F2
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -469,7 +436,7 @@ FROM (
 )
 GROUP BY scope;
 
--- G04d: số dòng dimension = số thực thể ở nguồn theo đúng quy tắc khóa của loader (kể cả member 'unknown').
+-- G04d: số dòng dimension = số thực thể ở nguồn
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT

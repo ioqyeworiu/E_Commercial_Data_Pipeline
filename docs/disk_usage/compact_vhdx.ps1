@@ -1,4 +1,4 @@
-# Nén docker_data.vhdx: tắt Docker -> wsl --shutdown -> diskpart (UAC) -> bật lại Docker.
+# Nén docker_data.vhdx: tắt Docker, wsl shutdown, diskpart (UAC)
 $sp   = Split-Path -Parent $MyInvocation.MyCommand.Path
 $vhdx = 'E:\DockerDesktopWSL\disk\docker_data.vhdx'
 $log  = Join-Path $sp 'compact_vhdx.log'

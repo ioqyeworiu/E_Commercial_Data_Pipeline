@@ -1,12 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 02_init_kafka_topics.sh - CHẠY TRÊN MANAGER sau khi 3 broker đã Running.
-# Kafka đặt AUTO_CREATE_TOPICS_ENABLE=false nên phải tạo topic thủ công.
-# Chạy 1 container tạm trong overlay kafka-net, nối vào listener INTERNAL (9093).
-#
-#   ./02_init_kafka_topics.sh
-# Biến: KAFKA_IMAGE (mặc định đọc env/stack.env), PARTITIONS (6), RF (3), MIN_ISR (2)
-# =============================================================================
+# Tạo topic Kafka (auto create đã tắt), chạy trên manager
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "${HERE}/env/stack.env"; set +a

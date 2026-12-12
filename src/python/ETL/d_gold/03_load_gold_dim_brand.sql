@@ -1,6 +1,4 @@
--- Entity resolution brand: gộp theo brand_normalized.
--- silver_brand tách 1 brand thành nhiều dòng theo brand_origin (vd 'novelty' có '' và 'việt nam'),
--- ở gold các dòng đó được gộp lại thành 1 brand_key.
+-- Entity resolution brand: gộp theo brand_normalized
 INSERT INTO gold_dim_brand (
     brand_key,
     brand_normalized,

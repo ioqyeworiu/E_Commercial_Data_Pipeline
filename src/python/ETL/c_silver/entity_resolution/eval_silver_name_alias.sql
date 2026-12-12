@@ -1,37 +1,10 @@
--- =====================================================================================
--- ĐÁNH GIÁ ĐỘ CHÍNH XÁC CỦA name_alias (MinHash LSH) CHO BRAND / SELLER
--- =====================================================================================
--- Cần chạy load_silver_name_alias.sql trước (UDF er_*, view silver_er_nearest, dataset 'pipeline').
--- File này chỉ ghi vào dataset 'benchmark' của silver_er_input / silver_name_alias, KHÔNG đụng
--- silver_brand / silver_seller. Chạy lại bao nhiêu lần cũng cho cùng kết quả (biến thể sinh bằng cityHash64).
---
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> \
---       -d ecommercial_warehouse --multiquery \
---       < src/python/ETL/c_silver/entity_resolution/eval_silver_name_alias.sql > eval_output.md
---
--- Ground truth:
---   - Dữ liệu hiện có là bộ synthetic (test_data/generate_raw_product_snapshot.sql). Bộ sinh tạo
---     3.000 brand và các seller bằng ghép âm tiết, mỗi tên ứng với đúng 1 thực thể; các biến thể
---     brand (HOA / thường / ' Official' / ' Chính Hãng') đã được brand_normalized gộp. M1 kiểm tra
---     lại điều này -> nhãn đúng của một tên gốc = entity_type || ':' || match_key.
---   - Benchmark = toàn bộ tên pipeline (làm nhiễu) + ~80 tên brand/seller thật kiểu Tiki
---     + biến thể có nhãn sinh từ 300 brand, 300 seller mẫu và toàn bộ tên thật.
---
--- Chỉ số (tính trên các tên không bị skip):
---   aliased   = có nn_name và nn_jaccard >= tau  (tức name_alias != name)
---   correct   = aliased và nhãn của nn_name = nhãn của tên
---   has_dup   = trong tập còn ít nhất 1 tên khác cùng nhãn (tên này "đáng lẽ" phải có alias)
---   precision = correct / aliased ; recall = correct / has_dup ; F1
---   accuracy  = trung bình của: aliased -> correct ; không aliased -> NOT has_dup
--- =====================================================================================
+-- Đánh giá name_alias (MinHash LSH), chỉ ghi dataset benchmark
 
 SET max_bytes_before_external_group_by = 300000000;
 SET max_bytes_before_external_sort = 300000000;
 
 
--- -------------------------------------------------------------------------------------
--- B) Dựng benchmark (dataset = 'benchmark')
--- -------------------------------------------------------------------------------------
+-- ---- B) Dựng benchmark (dataset benchmark) ----
 ALTER TABLE silver_er_input   DROP PARTITION 'benchmark';
 ALTER TABLE silver_name_alias DROP PARTITION 'benchmark';
 
@@ -42,7 +15,7 @@ SELECT 'benchmark', entity_type, name, match_key, n_products,
 FROM silver_er_input
 WHERE dataset = 'pipeline';
 
--- B2. Bản gốc "thật": tên brand / seller phổ biến trên Tiki (seller viết thường như bronze)
+-- B2. Tên brand / seller thật phổ biến trên Tiki
 INSERT INTO silver_er_input (dataset, entity_type, name, match_key, n_products, true_label, variant_type, source_name)
 SELECT 'benchmark', etype, nm, k, 100, concat(etype, ':', k), 'original_real', nm
 FROM (
@@ -70,10 +43,7 @@ FROM (
 -- bỏ tên đã có sẵn (vd 'tiki trading' có trong dữ liệu synthetic)
 WHERE (etype, k) NOT IN (SELECT entity_type, match_key FROM silver_er_input WHERE dataset = 'benchmark');
 
--- B3. Biến thể có nhãn. Mỗi tên nguồn sinh 1 biến thể cho mỗi loại; vị trí lỗi chọn bằng cityHash64
---     trong các vị trí mà ký tự đó và ký tự sau đều là chữ cái (không đụng ký tự đầu).
---     Loại bỏ: biến thể trùng tên đã có, biến thể có match_key trùng khóa của thực thể KHÁC
---     (mơ hồ, không có nhãn đúng), biến thể trùng nhau giữa 2 nguồn khác nhãn.
+-- B3. Biến thể có nhãn, vị trí lỗi chọn bằng cityHash64
 INSERT INTO silver_er_input (dataset, entity_type, name, match_key, n_products, true_label, variant_type, source_name)
 WITH
     src AS (
@@ -130,13 +100,13 @@ WITH
     )
 SELECT 'benchmark', entity_type, v, any(vkey), 1, any(true_label), any(vtype), any(src_name)
 FROM valid
--- 2 biến thể từ 2 thực thể khác nhau mà ra cùng match_key (vd 'Lkuia' / 'Lkuia Official') -> mơ hồ, bỏ
+-- Bỏ biến thể mơ hồ (2 thực thể ra cùng match_key)
 WHERE (entity_type, vkey) NOT IN (SELECT entity_type, vkey FROM valid
                                   GROUP BY entity_type, vkey HAVING uniqExact(true_label) > 1)
 GROUP BY entity_type, v
 HAVING uniqExact(true_label) = 1;
 
--- B4. Chạy ĐÚNG logic của file chính (view silver_er_nearest + er_tau + er_alias_method) trên benchmark
+-- B4. Chạy đúng logic của file chính trên benchmark
 INSERT INTO silver_name_alias (dataset, entity_type, name, match_key, n_products, nn_name, nn_match_key,
                                nn_jaccard, nn_jaccard_est, n_candidates, tau, alias_method, name_alias)
 SELECT
@@ -181,9 +151,7 @@ LEFT JOIN (SELECT entity_type, true_label, count() AS group_size
        ON g.entity_type = i.entity_type AND g.true_label = i.true_label;
 
 
--- -------------------------------------------------------------------------------------
--- M0. Parity: bản SQL er_match_key('brand', .) so với brand_normalized của Spark (trên bronze)
--- -------------------------------------------------------------------------------------
+-- ---- M0. Parity er_match_key với brand_normalized của Spark ----
 SELECT '### M0. Parity er_match_key(brand) vs brand_normalized (Spark)' FORMAT TSVRaw;
 SELECT
     count()                                                         AS distinct_brand_strings,
@@ -194,10 +162,7 @@ FROM (SELECT DISTINCT brand, ifNull(brand_normalized, '') AS bn FROM bronze_prod
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M1. Ground truth của bộ sinh: mỗi brand_normalized <-> đúng 1 chỉ số brand `bi`;
---     match_key của seller là đơn ánh (không có 2 tên seller nào gộp chung khóa)
--- -------------------------------------------------------------------------------------
+-- ---- M1. Ground truth của bộ sinh synthetic ----
 SELECT '### M1. Ground truth từ bộ sinh synthetic' FORMAT TSVRaw;
 -- song ánh <=> keys = generator_entities = distinct_pairs
 SELECT
@@ -208,7 +173,7 @@ SELECT
 FROM (
     SELECT DISTINCT
         ifNull(brand_normalized, '') AS k,
-        -- cùng công thức với generate_raw_product_snapshot.sql (p = url_id - 1000000)
+        -- Cùng công thức với generate_raw_product_snapshot.sql
         toUInt32(floor(3000 * pow((cityHash64(toUInt64(url_id - 1000000), 'brand_idx') % 1000000) / 1e6, 1.7))) AS bi
     FROM bronze_product_snapshot
     WHERE url_id >= 1000000 AND ifNull(brand_normalized, '') NOT IN ('', 'oem')
@@ -220,9 +185,7 @@ WHERE dataset = 'pipeline' AND entity_type = 'seller' AND name != ''
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M2. Dữ liệu pipeline (hard negative): alias trỏ sang key khác = gộp sai
--- -------------------------------------------------------------------------------------
+-- ---- M2. Dữ liệu pipeline: alias sang key khác = gộp sai ----
 SELECT '### M2. Pipeline: số alias theo ngưỡng (khác key = gộp sai theo ground truth)' FORMAT TSVRaw;
 SELECT
     entity_type,
@@ -265,10 +228,7 @@ LIMIT 6 BY entity_type
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M3. Benchmark: precision / recall / F1 theo ngưỡng (tau = 1.0 ~ chỉ gộp cùng key, tức baseline
---     của brand_normalized / er_match_key không có MinHash)
--- -------------------------------------------------------------------------------------
+-- ---- M3. Benchmark: precision / recall / F1 theo ngưỡng ----
 SELECT '### M3. Benchmark: precision / recall / F1 theo ngưỡng' FORMAT TSVRaw;
 SELECT
     entity_type,
@@ -296,9 +256,7 @@ ORDER BY entity_type, subset, tau
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M4. Recall theo loại biến thể (đã resolve đúng / tổng biến thể) ở nhiều ngưỡng
--- -------------------------------------------------------------------------------------
+-- ---- M4. Recall theo loại biến thể ----
 SELECT '### M4. Recall theo loại biến thể' FORMAT TSVRaw;
 SELECT
     entity_type,
@@ -320,10 +278,7 @@ ORDER BY entity_type, subset, variant_type
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M5. LSH: xác suất thành ứng viên theo Jaccard (thực nghiệm vs lý thuyết 1-(1-J^4)^32)
---     trên mọi cặp cùng nhãn của benchmark; và tỉ lệ số cặp phải so sánh
--- -------------------------------------------------------------------------------------
+-- ---- M5. LSH: xác suất thành ứng viên theo Jaccard ----
 SELECT '### M5. LSH S-curve: thực nghiệm vs lý thuyết (cặp cùng thực thể)' FORMAT TSVRaw;
 WITH g AS (
     SELECT entity_type, true_label, name, er_shingles(match_key) AS sh, er_lsh_bands(er_minhash(sh)) AS bands
@@ -364,9 +319,7 @@ ORDER BY dataset, entity_type
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M6. Sai số ước lượng MinHash so với Jaccard chính xác (trên cặp tên gần nhất, J < 1)
--- -------------------------------------------------------------------------------------
+-- ---- M6. Sai số ước lượng MinHash ----
 SELECT '### M6. Sai số ước lượng MinHash (K = 128)' FORMAT TSVRaw;
 SELECT
     dataset,
@@ -382,9 +335,7 @@ ORDER BY dataset, entity_type
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M7. LSH có tìm đúng tên gần nhất không? So với brute-force trên 300 tên mẫu (150 / loại)
--- -------------------------------------------------------------------------------------
+-- ---- M7. Nearest neighbor: LSH so với brute-force ----
 SELECT '### M7. Nearest neighbor: LSH vs brute-force (300 tên mẫu)' FORMAT TSVRaw;
 WITH
     u AS (
@@ -420,9 +371,7 @@ ORDER BY entity_type
 FORMAT Markdown;
 
 
--- -------------------------------------------------------------------------------------
--- M8. Phân tích lỗi ở ngưỡng đang dùng (er_tau)
--- -------------------------------------------------------------------------------------
+-- ---- M8. Phân tích lỗi ở ngưỡng đang dùng (er_tau) ----
 SELECT '### M8a. Gộp sai (alias trỏ sang thực thể khác), Jaccard cao nhất' FORMAT TSVRaw;
 SELECT entity_type, subset, variant_type, name, nn_name, round(nn_jaccard, 3) AS jaccard
 FROM ev

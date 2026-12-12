@@ -1,4 +1,4 @@
-<!-- ch3.xml - macros của clickhouse-3 (máy role=storage-3). Giải thích: xem ch1.xml -->
+<!-- Macros của clickhouse-3 (storage-3), xem ch1.xml -->
 <clickhouse>
     <macros>
         <cluster>warehouse_cluster</cluster>

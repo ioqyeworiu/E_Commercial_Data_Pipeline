@@ -53,7 +53,7 @@ ORDER BY (name);
 CREATE TABLE silver_seller(
     seller_sk String,
     name String,
-    name_alias String,               -- tên seller gần nhất (MinHash LSH), = name nếu không có; điền bởi c_silver/entity_resolution/load_silver_name_alias.sql
+    name_alias String,               -- tên seller gần nhất (MinHash LSH), điền bởi load_silver_name_alias
     seller_rate Float32,
     seller_rate_cnt Int64,
     valid_from DATETIME('Asia/Ho_Chi_Minh') DEFAULT now(),
@@ -64,10 +64,8 @@ CREATE TABLE silver_seller(
 ENGINE MergeTree
 ORDER BY (name);
 
--- Migration cho bảng silver_seller đã tạo trước đó (load_silver_name_alias.sql cũng tự chạy câu này):
+-- Migration silver_seller cũ, bảng phụ ER ở load_silver_name_alias.sql
 -- ALTER TABLE silver_seller ADD COLUMN IF NOT EXISTS name_alias String AFTER name;
--- Các bảng phụ của entity resolution (silver_er_input, silver_name_alias, silver_name_alias_join),
--- UDF er_* và view silver_er_nearest được tạo trong src/python/ETL/c_silver/entity_resolution/load_silver_name_alias.sql
 
 
 
@@ -91,7 +89,7 @@ ENGINE MergeTree
 PARTITION BY toDate(ingested_at)
 ORDER BY (observed_at);
 
--- Migration cho bảng đã tạo trước đó (dữ liệu cũ sẽ có url_id = 0 -> TRUNCATE rồi nạp lại):
+-- Migration bảng cũ: url_id cũ = 0, TRUNCATE rồi nạp lại
 -- ALTER TABLE silver_product  ADD COLUMN IF NOT EXISTS url_id Int64 AFTER product_sk;
 -- ALTER TABLE silver_snapshot ADD COLUMN IF NOT EXISTS url_id Int64 AFTER product_sk;
 

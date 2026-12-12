@@ -1,14 +1,4 @@
-<!--
-  11-keeper.xml - kết nối ClickHouse server tới 3 Keeper + nơi lưu metadata dùng chung.
-  - <zookeeper>: danh sách 3 keeper (client port 9181). Mất 1 keeper vẫn ghi được.
-  - <distributed_ddl>: hàng đợi DDL cho ON CLUSTER.
-  - <user_defined_zookeeper_path>: SQL UDF (CREATE FUNCTION ...) lưu trong Keeper nên TẠO 1 LẦN
-    tự có trên cả 3 replica. Bắt buộc cho các UDF của project: er_* (entity_resolution),
-    dq_* (data_quality), mart_price_band / mart_discount_band. UDF không thuộc database nên
-    Replicated database KHÔNG tự nhân bản chúng.
-  - <default_replica_path>/<default_replica_name>: dùng khi MergeTree trong Replicated database
-    được tự chuyển thành ReplicatedMergeTree.
--->
+<!-- Kết nối 3 Keeper, hàng đợi DDL, UDF và replica path dùng chung -->
 <clickhouse>
     <zookeeper>
         <node><host>keeper-1</host><port>9181</port></node>

@@ -1,7 +1,4 @@
-<!--
-  keeper_2.xml - ClickHouse Keeper node 2 (server_id=2), chạy trên máy role=storage-2.
-  Xem giải thích ở keeper_1.xml; chỉ khác <server_id>.
--->
+<!-- Keeper node 2 (storage-2), xem keeper_1.xml -->
 <clickhouse>
     <timezone>Asia/Ho_Chi_Minh</timezone>
     <listen_host>0.0.0.0</listen_host>

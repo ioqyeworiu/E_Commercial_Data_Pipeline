@@ -1,10 +1,4 @@
-<!--
-  13-logging.xml - log + tiết kiệm đĩa (kế thừa docker_mount/clickhouse/config.d/zz-low-disk.xml của stack dev,
-  lý do từng mục: docs/DISK_USAGE_REPORT.md).
-  Log file ghi ra /var/log/clickhouse-server (bind mount ${DATA_ROOT}/clickhouse/logs trên host)
-  và đồng thời ra console (docker logs, json-file có xoay vòng).
-  Mount: /etc/clickhouse-server/config.d/13-logging.xml
--->
+<!-- Log và tiết kiệm đĩa (như zz-low-disk.xml của stack dev) -->
 <clickhouse>
     <logger>
         <level>warning</level>

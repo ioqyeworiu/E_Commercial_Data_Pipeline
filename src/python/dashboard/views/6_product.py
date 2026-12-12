@@ -17,9 +17,7 @@ flt = filters.filter_bar(dates=True, category=True,
 t = theme.tokens()
 cat = flt["category_l1"]
 
-# ---------------------------------------------------------------------------------------------------
-# Danh sách [6.1] [6.2] [6.3]: chọn một dòng để mở chi tiết bên dưới
-# ---------------------------------------------------------------------------------------------------
+# ---- Danh sách [6.1] [6.2] [6.3]: chọn dòng để xem chi tiết ----
 section("Danh sách sản phẩm", "Tính trên toàn kỳ đã nạp. Chọn một dòng trong bảng để xem chi tiết sản phẩm ở phần dưới.")
 tab1, tab2, tab3 = st.tabs([":material/trophy: Bán chạy nhất", ":material/trending_up: Đang lên", ":material/warning: Doanh thu cao nhưng bị chê"])
 
@@ -60,9 +58,7 @@ with tab3:
     }, style=lambda s: highlight_over(s, "negative_pct", 15),
         subtitle="Nhóm A (tạo 80% doanh thu) có sao TB < 4 hoặc ≥ 15% review 1–2 sao (tối thiểu 10 review có sao).")
 
-# ---------------------------------------------------------------------------------------------------
-# Chi tiết một sản phẩm [6.4]-[6.8]
-# ---------------------------------------------------------------------------------------------------
+# ---- Chi tiết một sản phẩm [6.4]-[6.8] ----
 section("Chi tiết sản phẩm", "Tìm theo tên hoặc product_id, hoặc chọn một dòng ở danh sách phía trên.")
 with st.container(border=True, key="card-picker"):
     filters.product_picker()

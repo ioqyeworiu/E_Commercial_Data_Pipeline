@@ -16,7 +16,7 @@ import clickhouse_connect
 import streamlit as st
 
 _HERE = Path(__file__).resolve()
-# src/python/dashboard/core -> gốc dự án (khi chạy trên host). Trong container (/app/core) không có gốc dự án.
+# Gốc dự án khi chạy trên host (trong container không có)
 PROJECT_ROOT = _HERE.parents[4] if len(_HERE.parents) > 4 else _HERE.parent
 
 
@@ -70,8 +70,7 @@ def make_client():
         database=s.database,
         username=s.user,
         password=s.password,
-        # Nhiều phiên Streamlit dùng chung 1 client -> không gắn session_id, để truy vấn song song không bị
-        # "session is locked"
+        # Client dùng chung, không gắn session_id để truy vấn song song
         autogenerate_session_id=False,
         connect_timeout=5,
         send_receive_timeout=120,

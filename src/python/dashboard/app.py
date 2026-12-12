@@ -9,8 +9,7 @@ import logging
 
 import streamlit as st
 
-# Bộ lọc ghi giá trị widget qua session_state (preset ngày, drill-down) -> Streamlit log cảnh báo
-# "created with a default value but also had its value set via the Session State API": cố ý, không cần log.
+# Tắt cảnh báo default value + Session State (cố ý)
 logging.getLogger("streamlit.elements.lib.policies").setLevel(logging.ERROR)
 
 st.set_page_config(

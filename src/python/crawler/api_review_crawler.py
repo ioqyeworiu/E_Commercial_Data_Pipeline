@@ -65,7 +65,7 @@ METRIC_FIELDS = [
     "kafka_received_at", "kafka_partition", "kafka_offset", "error_message",
 ]
 
-# Giữ đồng bộ với src/sql_script/postgresql/ddl/review_crawl_state_ddl.sql
+# Giữ đồng bộ với review_crawl_state_ddl.sql
 STATE_DDL = f"""
 CREATE TABLE IF NOT EXISTS public.review_crawl_state
 (
@@ -211,9 +211,7 @@ class CrawlContext:
         return "backfill" if self.watermark is None else "incremental"
 
 
-# --------------------------------------------------------------------------- #
-# Map response API -> thực thể
-# --------------------------------------------------------------------------- #
+# ---- Map response API -> thực thể ----
 def normalize_avatar_url(url):
     """User chưa đặt ảnh -> Tiki trả ảnh mặc định chung -> None; còn lại thêm https: nếu thiếu."""
     url = absolute_url(url)
@@ -237,8 +235,7 @@ def build_review_and_user(rv: dict):
         "review_id": rv.get("id"),
         "product_id": rv.get("product_id"),
         "spid": rv.get("spid"),                          # mã sản phẩm của người bán + biến thể khách đã mua
-        # người bán khách đã mua. Tên lưu kèm review là tên shop LÚC viết review (shop có thể đã
-        # đổi tên) -> gộp người bán theo seller_id; tên hiện tại xem seller_summary / product crawler
+        # Người bán khách đã mua, gộp theo seller_id (tên có thể đã đổi)
         "seller_id": seller.get("id"),                   # đôi khi API để trống
         "seller_name": seller.get("name"),
         "purchased_from_seller_name": purchased_from,    # từ attributes, còn khi seller_id trống
@@ -290,9 +287,7 @@ def build_review_and_user(rv: dict):
     return review, user
 
 
-# --------------------------------------------------------------------------- #
-# Crawler
-# --------------------------------------------------------------------------- #
+# ---- Crawler ----
 class ApiReviewCrawler(ApiCrawlerBase):
     def __init__(self, *args, reviews_per_message=REVIEWS_PER_MESSAGE,
                  overlap_hours=REVIEW_OVERLAP_HOURS, **kwargs):
@@ -475,7 +470,7 @@ class ApiReviewCrawler(ApiCrawlerBase):
                 raise InterruptedError("crawler đang dừng giữa chừng, không dời mốc")
             page += 1
 
-        # thống kê theo người bán chỉ đổi khi có review mới -> không có thì khỏi gọi lại
+        # Thống kê người bán chỉ đổi khi có review mới
         if ctx.n_new > 0:
             ctx.seller_summary = self._seller_summary(ctx)
         self._send_chunk(ctx, buffer, is_last=True)
@@ -504,7 +499,7 @@ class ApiReviewCrawler(ApiCrawlerBase):
             "chunk_index": ctx.chunk_index,
             "is_last_chunk": is_last,
             "review_summary": ctx.review_summary,          # gộp MỌI người bán
-            # theo từng người bán; chỉ có ở message cuối và khi có review mới (null = không đổi)
+            # Theo người bán, chỉ ở message cuối khi có review mới
             "seller_summary": ctx.seller_summary if is_last else None,
             "reviews": reviews,
             "users": list(users.values()),
@@ -578,9 +573,7 @@ class ApiReviewCrawler(ApiCrawlerBase):
         return ctx
 
 
-# --------------------------------------------------------------------------- #
-# Entry point
-# --------------------------------------------------------------------------- #
+# ---- Entry point ----
 def parse_watermark(value):
     if value is None:
         return None

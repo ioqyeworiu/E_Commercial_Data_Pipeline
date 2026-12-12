@@ -1,25 +1,4 @@
-# =============================================================================
-# deploy-compose.yml  -  Docker Swarm stack, 15 máy AWS (nhãn node: role=<tên>)
-#
-#   manager-1..3    : spark-master (1 replica, chạy trên 1 trong 3 manager, tự dựng lại khi manager chết)
-#   spark-wk-1..3   : spark-worker-N
-#   storage-1..3    : keeper-N + kafka-N + clickhouse-N  (Keeper raft x3, Kafka KRaft x3, ClickHouse 1 shard x 3 replica)
-#   haproxy-1..2    : haproxy-N   (cân bằng tải dashboard -> clickhouse-2, clickhouse-3)
-#   dashboard-1..2  : dashboard-N (Streamlit, đi qua haproxy)
-#   nginx-1..2      : nginx-N     (phân client tới dashboard-1..2; CỔNG DUY NHẤT mở ra ngoài: 80, 8088)
-#
-# Tài nguyên (CPU/RAM) của mọi service nằm ở env/resources.env, KHÔNG sửa trong file này.
-# Chỉ nginx publish cổng. Mọi service khác chỉ nói chuyện trong mạng overlay.
-# Cấu hình / dữ liệu / log bind mount ra ${DATA_ROOT} trên chính máy chạy task;
-# riêng checkpoint + trạng thái spark-master nằm trên EFS (${EFS_ROOT}).
-#
-# Deploy bằng scripts/deploy.sh: script nạp env/stack.env + env/resources.env vào môi trường
-# rồi chạy `docker stack deploy -c deploy-compose.yml <stack>` (stack deploy chỉ đọc ${VAR}
-# từ môi trường shell). Không pipe qua `docker compose config` (nó đổi cpus thành số -> lỗi).
-#
-# Giải thích chi tiết từng phần: docs/swarm/SWARM_DEPLOY.md
-# Cơ chế Replicated database:    docs/swarm/REPLICATED_DATABASE.md
-# =============================================================================
+# Swarm stack 15 máy AWS, deploy bằng scripts/deploy.sh
 
 # ---------- khối dùng chung (YAML anchor + merge key, stack deploy tự bung ra) ----------
 x-logging: &default-logging
@@ -33,17 +12,14 @@ x-kafka: &kafka-base
   env_file:
     - ./env/kafka.common.env
   environment:
-    # heap lấy từ resources.env (KAFKA_HEAP), không đặt trong kafka.common.env
+    # Heap lấy từ KAFKA_HEAP trong resources.env
     KAFKA_HEAP_OPTS: "-Xms${KAFKA_HEAP:?thiếu KAFKA_HEAP trong env/resources.env} -Xmx${KAFKA_HEAP}"
   stop_grace_period: 60s
   logging: *default-logging
   networks:
     - kafka-net
   healthcheck:
-    # Chỉ kiểm tra cổng CONTROLLER 9094 đã mở (mở ngay khi tiến trình lên, TRƯỚC khi có quorum).
-    # KHÔNG dùng kafka-broker-api-versions: Swarm chỉ đưa task vào DNS khi healthy, mà broker chỉ
-    # trả lời api-versions khi đã có quorum -> 3 broker không ai thấy tên ai (UnknownHostException
-    # kafka-N) và bị giết/khởi động lại mãi. Dùng bash (/dev/tcp), không có bash thì thử nc.
+    # Chỉ kiểm tra cổng CONTROLLER 9094 (mở trước khi có quorum)
     test: ["CMD-SHELL", "bash -c 'exec 3<>/dev/tcp/127.0.0.1/9094' 2>/dev/null || nc -z 127.0.0.1 9094"]
     interval: 15s
     timeout: 5s
@@ -62,10 +38,7 @@ x-keeper: &keeper-base
       soft: 262144
       hard: 262144
   healthcheck:
-    # Chỉ kiểm tra cổng RAFT 9234 đã nghe (mở ngay khi tiến trình lên, TRƯỚC khi có quorum).
-    # KHÔNG dùng ruok ở 9181: cổng client chỉ mở sau khi có quorum -> vòng chờ nhau (Swarm chỉ đưa
-    # task vào DNS khi healthy, mà quorum cần các keeper thấy tên nhau). /dev/tcp cũng không dùng
-    # được vì /bin/sh của image không hỗ trợ ("can't create /dev/tcp/...: nonexistent directory").
+    # Chỉ kiểm tra cổng RAFT 9234 (mở trước khi có quorum)
     test:
       - CMD-SHELL
       - nc -z 127.0.0.1 9234
@@ -78,8 +51,7 @@ x-clickhouse: &clickhouse-base
   image: ${CLICKHOUSE_IMAGE}
   env_file:
     - ./env/clickhouse.env
-  # Đọc user/mật khẩu từ Swarm secret rồi giao cho entrypoint gốc của image
-  # (không phụ thuộc image có hỗ trợ CLICKHOUSE_PASSWORD_FILE hay không).
+  # Đọc user/mật khẩu từ Swarm secret rồi gọi entrypoint gốc
   entrypoint:
     - /bin/bash
     - -c
@@ -111,7 +83,7 @@ x-haproxy: &haproxy-base
   configs:
     - { source: haproxy_cfg, target: /usr/local/etc/haproxy/haproxy.cfg, mode: 0444 }
   healthcheck:
-    # cổng 8404 (stats/health) chỉ nghe trong overlay, xem config/haproxy/haproxy.cfg
+    # Cổng 8404 (stats/health) chỉ nghe trong overlay
     test: ["CMD-SHELL", "wget -qO- http://127.0.0.1:8404/healthz >/dev/null 2>&1 || exit 1"]
     interval: 15s
     timeout: 5s
@@ -229,7 +201,7 @@ x-restart: &restart-policy
   delay: 10s
   window: 60s
 
-# update 1 service 1 lần, dừng-rồi-chạy (stateful, bind-mount: không chạy 2 task song song)
+# Update từng service một, dừng rồi mới chạy (stateful)
 x-update: &update-config
   parallelism: 1
   order: stop-first
@@ -238,10 +210,7 @@ x-update: &update-config
   monitor: 60s
 
 services:
-  # =========================================================================
-  # KAFKA  (KRaft, mỗi node vừa broker vừa controller). Không publish cổng:
-  # client (Spark, crawler) vào qua overlay kafka-net, listener INTERNAL kafka-N:9093.
-  # =========================================================================
+  # KAFKA (KRaft): không publish cổng, client vào qua kafka-net 9093
   kafka-1:
     <<: *kafka-base
     hostname: kafka-1
@@ -290,9 +259,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # CLICKHOUSE KEEPER  (raft 3 node, cùng máy storage với kafka + clickhouse)
-  # =========================================================================
+  # CLICKHOUSE KEEPER (raft 3 node, cùng máy storage)
   keeper-1:
     <<: *keeper-base
     hostname: keeper-1
@@ -347,10 +314,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # CLICKHOUSE SERVER  (1 shard x 3 replica). Không publish cổng (8123/9000 chỉ trong overlay).
-  # dashboard vào clickhouse-2 và clickhouse-3 qua haproxy; Spark/ETL ghi vào clickhouse-1.
-  # =========================================================================
+  # CLICKHOUSE SERVER (1 shard x 3 replica), không publish cổng
   clickhouse-1:
     <<: *clickhouse-base
     hostname: clickhouse-1
@@ -417,10 +381,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # HAPROXY  (2 bản, mỗi máy haproxy-N 1 bản, cả hai chạy sẵn). Cả hai cùng alias "haproxy"
-  # trên clickhouse-net; dashboard gọi haproxy:8123. Phía sau: clickhouse-2 + clickhouse-3.
-  # =========================================================================
+  # HAPROXY (2 bản, alias haproxy) chia tải tới clickhouse-2, clickhouse-3
   haproxy-1:
     <<: *haproxy-base
     hostname: haproxy-1
@@ -449,10 +410,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # DASHBOARD STREAMLIT  (CLICKHOUSE_HOST=haproxy đặt trong env/dashboard.env)
-  # Image phải được build + push registry: scripts/04_build_push_dashboard.sh
-  # =========================================================================
+  # DASHBOARD STREAMLIT (image build bằng 04_build_push_dashboard.sh)
   dashboard-1:
     <<: *dashboard-base
     hostname: dashboard-1
@@ -475,11 +433,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # NGINX  (2 bản; phân client tới dashboard-1..2 bằng ip_hash)
-  # Port host mode để giữ IP client thật (ip_hash cần), không qua routing mesh.
-  # Địa chỉ ngoài (tên miền Cloudflare) do bạn cấu hình sau, trỏ vào 2 máy nginx.
-  # =========================================================================
+  # NGINX (2 bản, ip_hash), port host mode để giữ IP client
   nginx-1:
     <<: *nginx-base
     hostname: nginx-1
@@ -502,12 +456,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-  # =========================================================================
-  # SPARK MASTER  (1 replica trên 1 trong 3 manager). Không publish cổng 7077/8080:
-  # worker và job vào qua overlay spark-net. Trạng thái recovery + checkpoint nằm trên EFS
-  # (${EFS_ROOT}) nên master dựng lại ở manager khác vẫn thấy; log/metrics ở đĩa máy.
-  # Chạy job: docker exec vào container spark-master (xem docs/swarm/SWARM_DEPLOY.md).
-  # =========================================================================
+  # SPARK MASTER (1 replica), recovery + checkpoint trên EFS
   spark-master:
     image: ${SPARK_IMAGE}
     env_file:
@@ -527,12 +476,12 @@ services:
     environment:
       SPARK_DRIVER_HOST: spark-master
       SPARK_DRIVER_BIND_ADDRESS: 0.0.0.0
-      # master chết thì bản mới đọc lại danh sách worker/app từ thư mục này (EFS)
+      # Master mới đọc lại danh sách worker/app từ thư mục EFS này
       SPARK_DAEMON_JAVA_OPTS: "-Dspark.deploy.recoveryMode=FILESYSTEM -Dspark.deploy.recoveryDirectory=/opt/spark/recovery"
     volumes:
       - ${DATA_ROOT}/spark/master/logs:/opt/spark/logs
       - ${DATA_ROOT}/spark/master/metrics:/opt/spark/metrics
-      # driver (spark-submit chạy trong container này) spill/shuffle ra đây thay vì lớp ghi của container
+      # Driver spill/shuffle ra đây thay vì lớp ghi của container
       - ${DATA_ROOT}/spark/master/local:/opt/spark/local
       - ${EFS_ROOT}/spark/checkpoints:/opt/spark/checkpoints
       - ${EFS_ROOT}/spark/master_recovery:/opt/spark/recovery
@@ -559,11 +508,7 @@ services:
         failure_action: rollback
         monitor: 60s
 
-  # =========================================================================
-  # SPARK WORKER  (mỗi máy spark-wk-N 1 bản).
-  # --host: executor cần bind đúng IP trên spark-net. Container có nhiều IP (3 mạng) nên
-  # chọn IP thuộc ${SPARK_NET_SUBNET_PREFIX} (spark-net có subnet cố định, xem phần networks).
-  # =========================================================================
+  # SPARK WORKER (1 bản mỗi máy spark-wk-N), --host chọn IP spark-net
   spark-worker-1:
     <<: *spark-worker-base
     hostname: spark-worker-1
@@ -579,7 +524,7 @@ services:
       - ${DATA_ROOT}/spark/worker/logs:/opt/spark/logs
       - ${DATA_ROOT}/spark/worker/work:/opt/spark/work
       - ${DATA_ROOT}/spark/worker/local:/opt/spark/local
-      # checkpoint dùng chung với master (EFS): driver ghi offsets, executor ghi state dedup
+      # Checkpoint dùng chung với master (EFS)
       - ${EFS_ROOT}/spark/checkpoints:/opt/spark/checkpoints
     networks:
       - spark-net
@@ -649,9 +594,7 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-# -----------------------------------------------------------------------------
-# Mạng overlay. attachable để job/crawler (docker run) join bằng `external: true`.
-# -----------------------------------------------------------------------------
+# Mạng overlay, attachable để job/crawler join được
 networks:
   kafka-net:
     name: kafka-net
@@ -666,7 +609,7 @@ networks:
     name: dashboard-net
     driver: overlay
     attachable: true
-  # subnet cố định để worker chọn đúng IP (chọn dải không trùng VPC AWS), xem SPARK_NET_SUBNET trong stack.env
+  # Subnet cố định để worker chọn đúng IP (SPARK_NET_SUBNET)
   spark-net:
     name: spark-net
     driver: overlay
@@ -675,11 +618,7 @@ networks:
       config:
         - subnet: ${SPARK_NET_SUBNET:?thiếu SPARK_NET_SUBNET trong env/stack.env}
 
-# -----------------------------------------------------------------------------
-# Swarm configs: file cấu hình được Swarm phân phối tới đúng node chạy task,
-# không cần copy tay. Config là bất biến -> tên gắn ${CONFIG_VERSION}; muốn đổi
-# nội dung: sửa file, tăng CONFIG_VERSION trong env/stack.env, deploy lại.
-# -----------------------------------------------------------------------------
+# Swarm configs bất biến: đổi nội dung thì tăng CONFIG_VERSION
 configs:
   keeper_1_config:
     name: ecom_keeper_1_${CONFIG_VERSION:-v1}
@@ -724,12 +663,7 @@ configs:
     name: ecom_nginx_conf_${CONFIG_VERSION:-v1}
     file: ./config/nginx/nginx.conf
 
-# -----------------------------------------------------------------------------
-# Swarm secrets (mật khẩu ClickHouse). Mount tại /run/secrets/<tên>.
-# File thật nằm ở deploy/swarm/secrets/*.txt (tạo từ *.template).
-# Muốn quản lý bằng `docker secret create` thay vì file: đổi sang
-#   clickhouse_admin_password: { external: true }
-# -----------------------------------------------------------------------------
+# Swarm secrets (mật khẩu ClickHouse), mount tại /run/secrets
 secrets:
   clickhouse_admin_username:
     file: ./secrets/clickhouse_admin_username.txt

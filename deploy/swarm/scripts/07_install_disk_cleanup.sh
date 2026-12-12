@@ -1,18 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 07_install_disk_cleanup.sh - CHẠY TRÊN TỪNG MÁY (sudo). Cài cron hằng ngày để giữ đĩa gọn:
-#   1. (manager + spark-wk) xoá thư mục shuffle/spill Spark sót lại trong ${DATA_ROOT}/spark/*/local
-#      mà KHÔNG có file nào sửa trong SPARK_LOCAL_TTL_DAYS ngày (executor bị kill/OOM/worker restart để lại;
-#      spark.worker.cleanup chỉ dọn work/app-*, không dọn thư mục này). Job còn chạy ghi/đọc file liên tục nên không bị đụng.
-#   2. (mọi máy) docker image prune: xoá image không task nào dùng và cũ hơn IMAGE_PRUNE_AGE_HOURS.
-#   3. (mọi máy) cảnh báo vào syslog khi đĩa chứa DATA_ROOT dùng quá DISK_WARN_PERCENT.
-# Ngưỡng nằm ở env/resources.env, ghi cứng vào script lúc cài: đổi ngưỡng thì chạy lại script này.
-#
-#   sudo ./07_install_disk_cleanup.sh              # cài cron (/etc/cron.d/ecom-disk) + /usr/local/sbin/ecom-disk-clean
-#   DRY_RUN=1 ./07_install_disk_cleanup.sh         # chỉ in những gì sẽ xoá bây giờ, không cài, không xoá
-#   sudo ./07_install_disk_cleanup.sh uninstall    # gỡ
-# EBS không tự co: dọn để dùng lại chỗ, không làm volume nhỏ đi. Cần `cron` (apt-get install -y cron).
-# =============================================================================
+# Cài cron dọn đĩa hằng ngày (DRY_RUN=1 để thử, uninstall để gỡ)
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "${HERE}/env/stack.env"; . "${HERE}/env/resources.env"; set +a

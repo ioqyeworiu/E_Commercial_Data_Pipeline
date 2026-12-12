@@ -1,35 +1,8 @@
--- =====================================================================================
--- DATA QUALITY - TẦNG BRONZE (bronze_product_snapshot, bronze_user_review)
--- Bronze = raw đã ép kiểu + chuẩn hóa bằng Spark. Ở đây đo: (1) job có làm mất / nhân đôi dòng không,
--- (2) job parse có đúng không (so với giá trị kỳ vọng tính độc lập bằng SQL), (3) dữ liệu sau chuẩn hóa
--- có hợp lệ và nhất quán về nghiệp vụ / theo thời gian không, (4) entity resolution brand / seller.
---
---   B01 reconciliation / uniqueness  raw -> bronze theo idempotency_key: thiếu, thừa (orphan), trùng
---   B02 accuracy      Giá trị bronze lệch giá trị kỳ vọng tính lại từ raw (lỗi hàm normalize_*, lệch múi giờ)
---                     Sản phẩm: mẫu 5% theo url_id (url_id % 20 = 0) + toàn bộ dữ liệu thật ; review: toàn bộ
---   B03 validity      Miền giá trị: số âm, % giảm ngoài [0,100], rating ngoài [0,5], giá vô lý, thời gian lạ
---   B04 consistency   Nghiệp vụ: giá bán > giá gốc, % giảm không khớp giá, rating và số lượt rating mâu thuẫn ;
---       completeness  sell_price = 0 (nguồn thiếu giá)
---   B05 completeness  Thiếu brand / seller / category sau chuẩn hóa ; brand có tên nhưng brand_normalized NULL
---   B06 consistency   Entity resolution: brand gộp nhiều cách viết, khóa quá ngắn, cặp khóa gần giống nhau
---                     (ứng viên chưa gộp), tên seller khác nhau nhưng cùng khóa chuẩn hóa (seller chưa gộp)
---   B07 validity      Cây danh mục: độ sâu ngoài [2,6], có cấp rỗng ; leaf thuộc nhiều nhánh cha
---   B08 consistency   Theo thời gian của từng url_id: bộ đếm lũy kế giảm (tách "tụt về 0 do ô trống"
---                     và "giảm thật"), seller chập chờn / đổi, category / brand đổi
---   B09 validity      Ngoại lai: giá nhảy > ±80% giữa 2 lần crawl ; giá ngoài IQR x3 (thang log) trong danh mục cấp 1
---   B10 validity /    Review: sao ngoài 1..5, thời lượng không parse được, review cũ hơn tài khoản, user rỗng
---       consistency
---
--- Chạy: bash run_dq.sh bronze
--- Nặng nhất: B01 (GROUP BY ~20 triệu khóa) và B08 (window theo url_id trên 10 triệu dòng) ; cần spill ra đĩa.
--- =====================================================================================
+-- DQ tầng bronze: B01 đến B10 (danh mục check ở README)
 
 
 
--- ---------------------------------------------------------------- B01 đối soát raw -> bronze
--- Gom khóa của cả 2 tầng vào 1 GROUP BY (không JOIN 10 triệu x 10 triệu).
--- Kỳ vọng: mỗi khóa raw có đúng 1 dòng bronze ; bronze không có khóa lạ.
--- Job bronze append toàn bộ raw mỗi lần chạy -> chạy lại mà không TRUNCATE sẽ làm B01c > 0.
+-- ---- B01 đối soát raw sang bronze ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -75,13 +48,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- B02 độ chính xác của job parse (sản phẩm)
--- Giá trị kỳ vọng tính ĐỘC LẬP bằng SQL từ chuỗi raw rồi so với bronze:
---   giá: ghép mọi chữ số ('173.700₫' -> 173700), sai >= 1 đồng là lỗi (bronze lưu Float32: giá > 16,7 triệu
---        không còn chính xác tới từng đồng nếu không chia hết cho 2, 4, 8 ...)
---   bộ đếm (sold, *_rate_cnt): hiểu hậu tố k / tr ('1k' -> 1000, '(5.6tr+ đánh giá)' -> 5.600.000)
---   observed_at: lệch > 1 giây là lỗi ép kiểu / múi giờ (Spark cast timestamp -> JDBC -> DateTime)
--- Dùng mẫu 5% sản phẩm (đủ lớn: ~500 nghìn dòng) để JOIN theo khóa không tốn RAM ; dữ liệu thật lấy toàn bộ.
+-- ---- B02 độ chính xác của job parse (sản phẩm) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -268,9 +235,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- B04 nhất quán nghiệp vụ (sản phẩm)
--- % giảm Tiki hiển thị đã làm tròn tới số nguyên -> cho lệch 1 điểm %.
--- price = 0 nghĩa là nguồn không hiện giá gốc (không giảm giá), khi đó discount phải = 0.
+-- ---- B04 nhất quán nghiệp vụ (sản phẩm) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -343,17 +308,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- B06 entity resolution (brand, seller)
--- Đo ở mức GIÁ TRỊ KHÁC NHAU (vài nghìn brand / seller), không phải mức dòng.
---   B06a brand_normalized gộp được >= 2 cách viết: bằng chứng chuẩn hóa có tác dụng (INFO).
---   B06b khóa chuẩn hóa quá ngắn / toàn số: dấu hiệu chuẩn hóa xóa quá tay (2 brand khác nhau dễ bị gộp nhầm).
---   B06c cặp khóa nghi là cùng 1 brand nhưng chưa gộp -> INFO kèm mẫu để người xem lại:
---        typo  : Damerau-Levenshtein = 1 (khóa >= 5 ký tự) VÀ khóa hiếm có <= 5% số dòng của khóa phổ biến
---                (lỗi chính tả thường hiếm so với cách viết đúng ; chỉ dùng khoảng cách sửa thì tên ngắn
---                 khác nhau 1 ký tự như 'hosion' / 'rosion' bị bắt nhầm hàng loạt)
---        hậu tố: khóa này = khóa kia + 'store' / 'shop' / 'vietnam' / 'mall' ...
---   B06d tên seller khác nhau nhưng trùng khóa sau khi bỏ dấu / hậu tố official: gold gộp seller chỉ theo tên
---        (đã lower) nên những tên này vẫn bị tách thành nhiều seller.
+-- ---- B06 entity resolution (brand, seller) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -435,8 +390,7 @@ FROM (
 
 
 
--- ---------------------------------------------------------------- B07 cây danh mục
--- Chỉ có vài trăm cây khác nhau -> phân tích trên giá trị khác nhau, cân theo số dòng.
+-- ---- B07 cây danh mục ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -487,13 +441,7 @@ FROM (
 
 
 
--- ---------------------------------------------------------------- B08 + B09a nhất quán theo thời gian (từng url_id)
--- So mỗi lần crawl với lần trước của CÙNG sản phẩm (window theo url_id, thứ tự observed_at).
--- Trong window chỉ mang số và hash (không mang chuỗi seller / category) để sort 10 triệu dòng vừa RAM.
---   sold, product_rate_cnt là bộ đếm LŨY KẾ -> không được giảm. Tách 2 loại:
---     tụt về 0  : ô "đã bán" trống bị bronze đổi thành 0 (lỗi nguồn / selector, gold 08 đã chặn bằng max lũy kế)
---     giảm thật : Tiki reset / làm tròn số, hoặc crawl nhầm trang
---   seller chập chờn: 1 trong 2 lần liền nhau seller trống -> phải điền theo giá trị gần nhất trước khi gán khóa
+-- ---- B08 + B09a nhất quán theo thời gian (từng url_id) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -570,9 +518,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- B09b ngoại lai giá trong danh mục cấp 1
--- Giá phân phối lệch phải rất mạnh (vài nghìn -> vài chục triệu) nên IQR tính trên log10(giá).
--- Rào x3 IQR (Tukey "far out"): ngoài rào là giá rất bất thường so với cùng danh mục cấp 1.
+-- ---- B09b ngoại lai giá trong danh mục cấp 1 (IQR log) ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -599,9 +545,7 @@ GROUP BY scope;
 
 
 
--- ---------------------------------------------------------------- B10 review
--- rated_at, joined_duration đều là "số giờ tính đến lúc crawl" và chỉ chính xác tới đơn vị lớn nhất
--- ('4 năm'), nên review cũ hơn tài khoản chỉ bị tính khi lệch quá 1 năm (8760 giờ).
+-- ---- B10 review ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT

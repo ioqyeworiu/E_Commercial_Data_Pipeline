@@ -1,10 +1,4 @@
-<!--
-  10-cluster.xml - định nghĩa cluster "warehouse_cluster": 1 shard x 3 replica.
-  Mount: /etc/clickhouse-server/config.d/10-cluster.xml (cả 3 server dùng chung).
-  internal_replication=true: khi ghi vào Distributed table (nếu sau này dùng) chỉ ghi 1 replica,
-  việc nhân bản do Replicated*MergeTree/Replicated database đảm nhiệm (tránh ghi trùng).
-  Cluster này cũng cần cho remote(), clusterAllReplicas() và ON CLUSTER nếu muốn dùng.
--->
+<!-- Cluster warehouse_cluster: 1 shard x 3 replica -->
 <clickhouse>
     <remote_servers>
         <warehouse_cluster>

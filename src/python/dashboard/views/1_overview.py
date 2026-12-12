@@ -95,7 +95,7 @@ with right:
         if df is not None:
             l1 = df.groupby("category_level_1", sort=False)["revenue"].sum().sort_values(ascending=False)
             total = float(l1.sum())
-            # Gốc tường minh "Toàn sàn" tô màu nền: gốc ngầm định của Plotly bị tô xám đậm (viền + pathbar) ở theme sáng.
+            # Gốc tường minh Toàn sàn để không bị tô xám ở theme sáng
             ids = ["ALL"] + [f"L1/{c}" for c in l1.index] + [f"L1/{a}/{b}" for a, b in zip(df.category_level_1, df.category_level_2)]
             labels = ["Toàn sàn"] + list(l1.index) + list(df.category_level_2)
             parents = [""] + ["ALL"] * len(l1) + [f"L1/{a}" for a in df.category_level_1]

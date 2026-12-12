@@ -124,17 +124,14 @@ run_days() {         # chạy step_day cho từng ngày ; ngày còn dở trong 
     echo "== $(echo "$days" | wc -l | tr -d ' ') ngày, tổng $(( SECONDS - s ))s"
 }
 
-# Thử lại cả ngày khi lỗi. Trên bind mount Windows, ClickHouse đôi khi không đổi tên được part mới
-# ("filesystem error: in rename: Permission denied") vài phút liền. Mọi bước đều chạy lại an toàn:
-# bảng tạm giữ dòng của lần lỗi, key đã vào bronze thì bị bỏ qua.
+# Thử lại cả ngày khi lỗi rename trên bind mount Windows
 LATE_RETRIES="${LATE_RETRIES:-3}"
 LATE_RETRY_WAIT="${LATE_RETRY_WAIT:-30}"
 day_with_retry() {
     local d=$1 attempt=1 rc
     while true; do
         set +e
-        # Subshell riêng: set -e có hiệu lực bên trong nên bước lỗi dừng ngay. Bash BỎ QUA set -e khi lời gọi
-        # nằm trong if / && / ||, kể cả trong subshell. Vì vậy chỉ gọi day_with_retry và run_days như lệnh thường.
+        # Subshell riêng để set -e có hiệu lực, đừng gọi trong if hoặc &&
         ( set -e; step_day "$d" )
         rc=$?
         set -e

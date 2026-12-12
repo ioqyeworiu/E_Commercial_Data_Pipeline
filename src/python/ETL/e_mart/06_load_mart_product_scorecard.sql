@@ -1,6 +1,4 @@
--- M6. 1 dòng / sản phẩm (toàn bộ kỳ đã nạp). Chạy sau 01 (lấy as_of_date = ngày tin cậy cuối cùng).
--- Nguồn: F2 (bán, giá, rating), F3 (đổi giá), F4 (review), gold_dim_product (SCD2), dim brand/seller/category.
--- Chỉ gồm sản phẩm có trong F2 (đã có snapshot). Review của sản phẩm chưa có snapshot không vào mart này.
+-- M6. 1 dòng / sản phẩm (toàn kỳ). Chạy sau 01
 DROP TABLE IF EXISTS mart_product_scorecard__stage;
 CREATE TABLE mart_product_scorecard__stage AS mart_product_scorecard;
 
@@ -229,7 +227,7 @@ SELECT
     if(r.r_rated = 0, NULL, toFloat32(r.r_negative / r.r_rated * 100)),
     toUInt32(r.rk_rank),
     toFloat32(if(r.rk_total_revenue = 0, 0, r.rk_cum_revenue / r.rk_total_revenue * 100)),
-    -- ABC (Pareto): xét phần doanh thu lũy kế TRƯỚC sản phẩm này, nên sản phẩm "vượt ngưỡng" 80% vẫn thuộc A
+    -- ABC (Pareto) theo doanh thu lũy kế trước sản phẩm này
     multiIf(
         r.p_revenue = 0, 'N',
         (r.rk_cum_revenue - r.p_revenue) / r.rk_total_revenue * 100 < 80, 'A',

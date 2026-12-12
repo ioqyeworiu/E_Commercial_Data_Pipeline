@@ -1,6 +1,4 @@
--- M1. 1 dòng / ngày. Chạy ĐẦU TIÊN: các mart sau lấy full_date, sale_event, is_reliable_day từ bảng này.
--- Nguồn: F2 (bán, giá, rating), F3 (đổi giá), gold_dim_date.
--- Nạp kiểu stage + REPLACE PARTITION: tính lại toàn bộ, chạy lại N lần vẫn ra cùng kết quả.
+-- M1. 1 dòng / ngày. Chạy đầu tiên (stage + REPLACE PARTITION)
 DROP TABLE IF EXISTS mart_kpi_daily__stage;
 CREATE TABLE mart_kpi_daily__stage AS mart_kpi_daily;
 
@@ -58,7 +56,7 @@ WITH
         GROUP BY date_key
     ),
     f3 AS (
-        -- bỏ "đổi giá giả" do nguồn thiếu giá: giá -> 0 rồi 0 -> giá (GOLD_LAYER.md mục 13.3)
+        -- Bỏ đổi giá giả do nguồn thiếu giá (GOLD_LAYER.md 13.3)
         SELECT
             date_key AS c_date_key,
             toUInt32(count()) AS c_changes,
@@ -79,10 +77,7 @@ WITH
             d.sale_event AS j_sale_event,
             d.holiday_name AS j_holiday_name,
             toFloat32(f2.k_products_sales_known / f2.k_products_observed * 100) AS j_coverage_pct,
-            -- mốc so sánh = trung vị số sản phẩm crawl được của 7 ngày có dữ liệu liền TRƯỚC (không tính chính nó).
-            -- Không dùng max cả kỳ: ngày đầu kỳ crawl dồn toàn bộ catalog, sau đó lịch crawl thích ứng giãn ra
-            -- nên số sản phẩm / ngày giảm thật ~15-20% -> so với max thì loại nhầm hầu hết các ngày.
-            -- Ngày đầu tiên: cửa sổ rỗng -> 0, khi đó chỉ còn điều kiện độ phủ quyết định.
+            -- Mốc = trung vị số sản phẩm của 7 ngày liền trước
             quantileExact(0.5)(f2.k_products_observed)
                 OVER (ORDER BY f2.k_date_key ROWS BETWEEN 7 PRECEDING AND 1 PRECEDING) AS j_median_products_7d,
             f3.c_changes,
@@ -105,8 +100,7 @@ SELECT
     k_products_sales_known,
     k_products_selling,
     j_coverage_pct,
-    -- ngày đầu/cuối kỳ hoặc ngày crawler gián đoạn chỉ crawl được một phần sản phẩm ; ngày đầu tiên của
-    -- đa số sản phẩm chưa có mốc để tính units_sold_est -> cả hai loại ngày đều làm số theo ngày thấp giả tạo
+    -- Loại ngày crawl thiếu hoặc chưa có mốc units_sold_est
     k_products_observed >= 0.8 * j_median_products_7d AND j_coverage_pct >= 90 AS is_reliable_day,
     k_active_brands,
     k_active_sellers,

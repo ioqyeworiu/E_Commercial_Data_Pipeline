@@ -1,20 +1,4 @@
--- =====================================================================================
--- GOLD LAYER - star schema
---
--- Loader nằm ở src/python/ETL/d_gold/, chạy theo thứ tự số trong tên file:
---   01..06  dimension   (đọc silver_* ; dim_reviewer đọc bronze_user_review vì silver_review chưa có)
---   07      gold_fact_product_snapshot  (đọc silver_snapshot + silver_brand + silver_seller)
---   08..11  các fact còn lại (đọc gold_fact_product_snapshot ; fact_review đọc bronze_user_review)
---
--- Idempotency: mọi bảng dùng ReplacingMergeTree(updated_at) và loader tính lại toàn bộ,
--- nên chạy lại loader N lần không nhân đôi dữ liệu. Dòng trùng ORDER BY key sẽ được gộp
--- khi merge -> khi truy vấn cần kết quả chính xác thì dùng FINAL (các view agg đã dùng sẵn).
---
--- Lưu ý: ReplacingMergeTree chỉ gộp các dòng trùng key nằm trong CÙNG partition, nên
--- partition key luôn được suy ra từ chính cột trong ORDER BY (observed_at, date_key, ...).
---
--- Khóa surrogate = lower(hex(SHA256(natural key))) giống silver.
--- =====================================================================================
+-- GOLD LAYER - star schema, loader d_gold chạy theo số, đọc bằng FINAL
 
 
 
@@ -91,7 +75,7 @@ ORDER BY (seller_key);
 
 
 
--- SCD Type 2: mỗi dòng là 1 version của sản phẩm (đổi title / made_in / warranty -> version mới)
+-- SCD Type 2: mỗi dòng là 1 version của sản phẩm
 CREATE TABLE gold_dim_product(
     product_key String,                      -- = silver product_sk (khóa của version)
     product_id Int64,                        -- = url_id (khóa bền, chung cho mọi version)
@@ -155,7 +139,7 @@ ORDER BY (product_id, observed_at);
 
 
 
--- F2. Grain: 1 sản phẩm x 1 ngày (periodic snapshot) - fact chính cho phân tích
+-- F2. Grain: 1 sản phẩm x 1 ngày - fact chính cho phân tích
 CREATE TABLE gold_fact_product_daily(
     date_key UInt32,
     product_id Int64,
@@ -219,11 +203,9 @@ ORDER BY (product_id, changed_at);
 
 
 
--- F4. Grain: 1 review
--- Không partition: cùng 1 review có thể được crawl lại ở tháng khác, partition theo observed_at
--- sẽ làm ReplacingMergeTree không gộp được.
+-- F4. Grain: 1 review. Không partition để gộp được lần crawl lại
 CREATE TABLE gold_fact_review(
-    review_key String,                       -- SHA256(url_id, user_name, prod_properties, comment) vì nguồn không có review_id
+    review_key String,                       -- hash nội dung review, nguồn không có review_id
     product_id Int64,
     product_key String,                      -- version hiện tại của sản phẩm ; '' nếu chưa có snapshot
     brand_key String,

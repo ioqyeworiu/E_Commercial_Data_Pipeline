@@ -1,9 +1,6 @@
--- =====================================================================================
--- f_late_data: tình trạng xử lý theo ngày ingest (chỉ đọc). Chạy: bash run_late_data.sh status
--- Quét toàn bộ raw (đọc ingested_at, observed_at, processed_at): vài giây với bộ test 10 triệu dòng.
--- =====================================================================================
+-- Tình trạng xử lý theo ngày ingest (chỉ đọc)
 
--- 1) Mỗi ngày ingest: bao nhiêu dòng, bao nhiêu dòng muộn, bao nhiêu dòng còn chờ xử lý (processed_at IS NULL)
+-- 1) Mỗi ngày ingest: số dòng, dòng muộn, dòng còn chờ
 SELECT
     table_name,
     ingest_date,
@@ -39,7 +36,7 @@ FROM (
 ORDER BY table_name, ingest_date
 FORMAT PrettyCompactMonoBlock;
 
--- 2) Bảng tạm: bình thường đều rỗng. Có dòng = lần chạy của ngày đó dừng giữa chừng, chạy lại ngày đó.
+-- 2) Bảng tạm: bình thường rỗng, có dòng thì chạy lại ngày đó
 SELECT stage_table, rows_left, ingest_dates
 FROM (
     SELECT 'bronze_product_snapshot__day_stage' AS stage_table, count() AS rows_left,
@@ -61,8 +58,7 @@ FROM (
 ORDER BY stage_table
 FORMAT PrettyCompactMonoBlock;
 
--- 3) Lịch sử dữ liệu muộn đã xử lý (late_data_log), gộp theo ngày ingest.
---    observed_dates = các ngày quan sát cần dựng lại ở silver / gold / mart.
+-- 3) Lịch sử dữ liệu muộn đã xử lý, gộp theo ngày ingest
 SELECT
     table_name,
     ingest_date,

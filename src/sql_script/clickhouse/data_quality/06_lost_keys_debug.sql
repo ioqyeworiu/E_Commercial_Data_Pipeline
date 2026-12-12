@@ -1,9 +1,4 @@
--- =====================================================================================
--- X02 (debug) - liệt kê tối đa 20 lần crawl bị rơi / bị thừa ở mỗi bước raw -> bronze -> silver -> gold.
--- Không ghi vào dq_check_result. run_dq.sh chỉ chạy file này khi X01 / B01 / S04 / G04 của lần chạy có FAIL
--- (mỗi bước phải GROUP BY ~20 triệu khóa nên không chạy khi không cần).
--- Chạy tay: docker exec -i clickhouse_server clickhouse-client ... --multiquery < 06_lost_keys_debug.sql
--- =====================================================================================
+-- X02 (debug): liệt kê khóa bị rơi / thừa giữa các tầng
 
 SELECT 'KHÓA BỊ RƠI / THỪA GIỮA CÁC TẦNG (tối đa 20 dòng mỗi bước)';
 

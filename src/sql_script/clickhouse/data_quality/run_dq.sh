@@ -1,22 +1,5 @@
 #!/usr/bin/env bash
-# =====================================================================================
-# Chạy bộ kiểm tra chất lượng dữ liệu (data quality) trên ClickHouse, ghi kết quả vào dq_check_result.
-# Chạy từ Git Bash (Windows) hoặc Linux ; cần container clickhouse_server.
-#
-#   bash src/sql_script/clickhouse/data_quality/run_dq.sh all                 # raw bronze silver gold cross report
-#   bash src/sql_script/clickhouse/data_quality/run_dq.sh raw bronze report   # chạy từng tầng
-#   bash src/sql_script/clickhouse/data_quality/run_dq.sh report              # chỉ in báo cáo lần chạy mới nhất
-#
-# Bước: raw | bronze | silver | gold | cross | debug | report | all
-#   - Mọi bước trong 1 lần gọi dùng chung 1 run_id, nên báo cáo gộp được nhiều tầng.
-#   - Một tầng lỗi SQL thì vẫn chạy tiếp các tầng sau, cuối cùng exit 1.
-#   - cross tự chạy thêm 06_lost_keys_debug.sql khi có check đối soát FAIL (debug = chạy ép).
-#   - report in báo cáo và xuất <run_id>_report.txt, <run_id>_report.md, <run_id>_result.csv vào LOG_DIR (evidence).
-#   - Chỉ ĐỌC các bảng pipeline ; chỉ GHI vào dq_check_result.
-#
-# Biến môi trường: CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, CLICKHOUSE_DB, LOG_DIR, RUN_ID
-# Thời gian trên bộ test 10 triệu dòng: raw ~2 phút, bronze ~1,5 phút, silver ~35 giây, gold ~35 giây, cross ~30 giây.
-# =====================================================================================
+# Chạy bộ DQ trên ClickHouse: run_dq.sh all hoặc từng tầng
 set -uo pipefail
 export MSYS_NO_PATHCONV=1          # Git Bash: không đổi /opt/... thành đường dẫn Windows
 
@@ -28,7 +11,7 @@ CH_DB="${CLICKHOUSE_DB:-ecommercial_warehouse}"
 RUN_ID="${RUN_ID:-dq_$(date +%Y%m%d_%H%M%S)}"
 LOG_DIR="${LOG_DIR:-${TMPDIR:-/tmp}/dq_logs}"
 mkdir -p "$LOG_DIR"
-# ClickHouse chỉ có ~2,7 GB RAM: các check GROUP BY / window trên 10 triệu dòng phải được spill ra đĩa sớm.
+# Spill ra đĩa sớm (ClickHouse chỉ ~2,7 GB RAM)
 CH_SPILL_BYTES="${CH_SPILL_BYTES:-300000000}"
 
 FAILED_STEPS=()
@@ -38,7 +21,7 @@ chq() {   # 1 câu lệnh
     docker exec clickhouse_server clickhouse-client --user="$CH_USER" --password="$CH_PASSWORD" -d "$CH_DB" \
         --param_run_id="$RUN_ID" -q "$1"
 }
-chf() {   # chf <file.sql> [tham số thêm cho clickhouse-client, vd --format=Markdown]
+chf() {   # chf <file.sql> [tham số thêm]
     local file=$1; shift
     docker exec -i clickhouse_server clickhouse-client --user="$CH_USER" --password="$CH_PASSWORD" -d "$CH_DB" \
         --param_run_id="$RUN_ID" \
@@ -79,13 +62,12 @@ step_debug()  {
     chf "$DIR/06_lost_keys_debug.sql" | tee "$log"
 }
 step_report() {
-    # Báo cáo đọc lần chạy MỚI NHẤT trong bảng -> đặt tên file theo run_id đó (khi chỉ gọi `report`,
-    # RUN_ID của lần gọi này không có check nào).
+    # Đặt tên file theo run_id mới nhất trong bảng
     local rid; rid=$(chq "SELECT argMax(run_id, run_at) FROM dq_check_result")
     rid="${rid:-$RUN_ID}"
     local report="$LOG_DIR/${rid}_report.txt" md="$LOG_DIR/${rid}_report.md" csv="$LOG_DIR/${rid}_result.csv"
     chf "$DIR/99_dq_report.sql" --format=PrettyCompactMonoBlock | tee "$report"
-    # Markdown: cùng báo cáo + phụ lục toàn bộ kết quả (bản không cắt chữ nằm ở CSV)
+    # Markdown: báo cáo + phụ lục toàn bộ kết quả
     local appendix
     appendix=$(cat <<'SQL'
 SELECT

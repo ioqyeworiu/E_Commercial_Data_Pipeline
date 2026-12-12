@@ -1,12 +1,4 @@
--- =====================================================================================
--- Sinh dữ liệu TEST cho raw_user_review
---   500.000 review trên các sản phẩm test (url_id 1.000.000 -> 1.049.999, sản phẩm nhỏ có nhiều review hơn)
---   + 25.000 lần crawl lại (cùng review, observed_at sau 3 ngày) -> cùng idempotency_key, bronze loại
---   (vài review khác nhau trùng cả tên người dùng, comment, sao và thuộc tính cũng bị gộp, giống dữ liệu thật)
--- Định dạng giống crawler thật: 'Đã tham gia 7 năm', '27 Đánh giá', '0 Lượt cảm ơn',
--- 'Đánh giá vào 4 năm trước', 'Đã dùng 2 tháng', '["Màu: Xanh đen"]', images_urls dạng JSON.
--- Chạy sau generate_raw_product_snapshot.sql.
--- =====================================================================================
+-- Sinh dữ liệu TEST raw_user_review: 500k review + 25k lần crawl lại
 INSERT INTO raw_user_review (
     url_id, user_name, joined_duration, reviewed, thank_received, star_score, comment, status,
     images_urls, rated_at, use_time, prod_properties, observed_at, ingested_at, idempotency_key
@@ -35,7 +27,7 @@ FROM (
         toUInt32(floor(50000 * pow((cityHash64(r, 'product') % 1000000) / 1e6, 1.5))) AS p,
         toString(1000000 + p) AS url_id_str,
 
-        -- người dùng: ~7.200 tên khác nhau cho 200.000 "người" -> có trùng tên như dữ liệu thật
+        -- ~7.200 tên cho 200.000 người dùng, có trùng tên như dữ liệu thật
         toUInt32(floor(200000 * pow((cityHash64(r, 'user') % 1000000) / 1e6, 1.3))) AS uid,
         concat(surnames[1 + uid % 15], ' ', middles[1 + intDiv(uid, 15) % 12], ' ', givens[1 + intDiv(uid, 180) % 40]) AS user_name_raw,
         cityHash64(uid, 'joined') % 100 AS jv,
@@ -63,7 +55,7 @@ FROM (
                substring(lower(hex(cityHash64(r, i))), 1, 2), '/', substring(lower(hex(cityHash64(r, i))), 3, 2), '/',
                lower(hex(cityHash64(r, i, 'img'))), '.jpg\\");"'), range(1 + iv % 3)), ','), ']')) AS images_raw,
 
-        -- thời điểm crawler đọc trang review của sản phẩm p ; lần crawl lại cách 3 ngày
+        -- Thời điểm crawl trang review, lần crawl lại cách 3 ngày
         crawl_start + toIntervalSecond(cityHash64(p, 'review_crawl') % (25 * 86400)
                                        + cityHash64(r, 'pos') % 600 + recrawl * 3 * 86400) AS t,
         -- tuổi review (giờ) tại lúc crawl: đa số mới, đuôi dài tới ~5 năm
@@ -86,9 +78,7 @@ FROM (
                 concat('["Màu: ', colors[1 + cityHash64(r, 'pc') % 7], '","Size: ', sizes[1 + cityHash64(r, 'ps') % 6], '"]')) AS props_raw,
         concat(formatDateTime(t, '%Y-%m-%dT%H:%i:%S'), '.', leftPad(toString(r % 1000000), 6, '0'), '+07:00') AS observed_at_raw,
         t + toIntervalSecond(5 + cityHash64(r, recrawl, 'lag') % 115) AS ingested_at_raw,
-        -- Cùng công thức với load_raw_review_snapshot.py (sửa 2026-11-28):
-        -- sha2(url_id ‖ user_name ‖ comment ‖ star_score ‖ prod_properties), phân cách \x01.
-        -- Lần crawl lại có cùng 5 trường này -> cùng khóa -> bronze loại.
+        -- Cùng công thức idempotency_key với load_raw_review_snapshot.py
         lower(hex(SHA256(concat(url_id_str, '\x01', user_name_raw, '\x01', comment_raw, '\x01', star_raw,
                                 '\x01', props_raw)))) AS idempotency_key_raw
     FROM (

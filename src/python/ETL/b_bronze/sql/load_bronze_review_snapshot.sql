@@ -1,18 +1,4 @@
--- =====================================================================================
--- raw_user_review -> bronze_user_review bằng SQL thuần ClickHouse.
--- Bản tương đương của job Spark load_bronze_review_snapshot.py:
---   * cùng các hàm chuẩn hoá (bronze_udf.sql = preprocessing_func/review_snapshot_norm.py),
---   * cùng cách loại trùng: dropDuplicates(["idempotency_key"]) trên key đã lower(), giữ 1 dòng bất kỳ,
---   * cùng kiểu dữ liệu đích và cùng cách lưu NULL (cột không Nullable nhận '' / 0),
---   * cùng chế độ APPEND: chạy lại mà không TRUNCATE bronze_user_review sẽ nhân đôi dữ liệu.
--- Khác Spark: loại trùng TRƯỚC khi chuẩn hoá (LIMIT 1 BY) nên không chuẩn hoá thừa các bản trùng.
--- Kết quả không đổi vì các bản trùng giống hệt nhau (cùng 1 message Kafka gửi lại).
---
--- Cần chạy bronze_udf.sql trước. Chạy từ gốc repo:
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> \
---       -d ecommercial_warehouse --multiquery < src/python/ETL/b_bronze/sql/load_bronze_review_snapshot.sql
--- Số đo hiệu năng: ../BRONZE_SQL_PERFORMANCE.md
--- =====================================================================================
+-- raw_user_review sang bronze bằng SQL thuần, tương đương job Spark
 
 INSERT INTO bronze_user_review (
     idempotency_key,
@@ -46,7 +32,7 @@ SELECT
     ifNull(toFloat32(bronze_to_hours(r.rated_at)), 0),             -- đơn vị: giờ
     ifNull(toFloat32(bronze_to_hours(r.use_time)), 0),             -- đơn vị: giờ
     ifNull(bronze_clean_prod_properties(r.prod_properties), ''),
-    -- cắt phần lẻ giây ; chuỗi không có offset hiểu là UTC như Spark (session timeZone = Etc/UTC)
+    -- Cắt phần lẻ giây, chuỗi không có offset hiểu là UTC
     ifNull(parseDateTimeBestEffortOrNull(r.observed_at, 'UTC'), toDateTime(0, 'UTC')),
     now('Asia/Ho_Chi_Minh')                                        -- Spark: current_timestamp()
 FROM (

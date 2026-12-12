@@ -1,14 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 01_label_nodes.sh - CHẠY TRÊN MANAGER. KIỂM TRA nhãn node `role` đủ 15 máy (không tự gán).
-# deploy-compose.yml ghim service bằng nhãn node: node.labels.role == <tên>.
-#   manager-1..3   : (spark-master chạy trên 1 trong 3 manager, ràng buộc node.role == manager)
-#   dashboard-1..2 : dashboard-N        nginx-1..2  : nginx-N        haproxy-1..2 : haproxy-N
-#   spark-wk-1..3  : spark-worker-N     storage-1..3: keeper-N + kafka-N + clickhouse-N
-#
-# Gán nhãn (nếu chưa): docker node update --label-add role=<tên> <tên-node>
-#   ./01_label_nodes.sh
-# =============================================================================
+# Kiểm tra nhãn role của 15 node (không tự gán)
 set -euo pipefail
 
 want="manager-1 manager-2 manager-3 dashboard-1 dashboard-2 nginx-1 nginx-2

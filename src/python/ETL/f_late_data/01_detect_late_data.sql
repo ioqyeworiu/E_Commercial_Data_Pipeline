@@ -1,18 +1,6 @@
--- =====================================================================================
--- f_late_data / 01: PHÁT HIỆN dữ liệu đến muộn của 1 ngày ingest và chép vào bảng tạm late_raw_*.
---
--- Dòng đến muộn: toDate(ingested_at) > ngày quan sát (bronze_is_late, xem b_bronze/sql/bronze_udf.sql).
--- Ngày D = run_date là ngày ingest, nên mỗi lần chỉ quét đúng 1 partition của raw (PARTITION BY toDate(ingested_at)).
--- Chỉ lấy dòng processed_at IS NULL (chưa vào bronze). Key đã có trong bảng tạm thì bỏ qua -> chạy lại an toàn.
---
--- Tham số: run_date (Date)
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> -d ecommercial_warehouse \
---       --param_run_date=2026-11-01 --multiquery < src/python/ETL/f_late_data/01_detect_late_data.sql
--- Thường chạy qua: bash src/python/ETL/f_late_data/run_late_data.sh late 2026-11-01
--- =====================================================================================
+-- 01: phát hiện dữ liệu muộn của 1 ngày ingest, chép vào late_raw_*
 
--- Bảng tạm chỉ chứa dữ liệu muộn của 1 ngày ingest. Còn dòng ngày khác nghĩa là lần xử lý ngày đó
--- bị lỗi giữa chừng (04 chưa TRUNCATE): xử lý xong ngày đó trước.
+-- Bảng tạm chỉ được chứa dữ liệu của 1 ngày ingest
 SELECT throwIf(count() > 0,
     'late_raw_product_snapshot còn dòng của ngày ingest khác: chạy late cho ngày đó trước')
 FROM late_raw_product_snapshot
@@ -56,7 +44,7 @@ WHERE toDate(ingested_at) = {run_date:Date}
   AND idempotency_key NOT IN (SELECT idempotency_key FROM late_raw_user_review);
 
 
--- Kết quả phát hiện của ngày ingest run_date, chia theo ngày quan sát (không có dòng muộn thì không in gì).
+-- Kết quả phát hiện, chia theo ngày quan sát
 SELECT
     table_name,
     ingest_date,

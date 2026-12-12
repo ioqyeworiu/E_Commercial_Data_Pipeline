@@ -1,20 +1,4 @@
--- =====================================================================================
--- raw_user_review -> bronze_user_review THEO NGÀY (luồng dữ liệu đúng hạn), SQL thuần ClickHouse.
--- Cùng cách làm với load_bronze_product_snapshot_daily.sql (xem chú thích đầu file đó):
---   0) cột processed_at + bảng stage (tạo 1 lần, KHÔNG DROP)
---   1) chép dòng của ngày ingest run_date, processed_at IS NULL, KHÔNG đến muộn vào stage
---   2) stage -> bronze (cùng chuẩn hoá với ../load_bronze_review_snapshot.sql), bỏ key đã có trong bronze
---   3) gán raw.processed_at   4) kiểm tra rồi TRUNCATE stage
--- Khóa review là nội dung review (url_id, user_name, comment, star_score, prod_properties), không có observed_at.
--- Lần crawl lại cùng review vào ngày sau là dòng ĐÚNG HẠN có key đã nằm trong bronze: bước 2 bỏ qua nó,
--- bước 3 vẫn gán processed_at. Kết quả giống loader toàn phần (LIMIT 1 BY key trên toàn bộ raw).
---
--- Tham số: run_date (Date), processed_at (DateTime, giờ Việt Nam). Cần chạy ../bronze_udf.sql trước.
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> -d ecommercial_warehouse \
---       --param_run_date=2026-11-01 --param_processed_at='2026-12-01 10:00:00' --multiquery \
---       < src/python/ETL/b_bronze/sql/daily/load_bronze_review_snapshot_daily.sql
--- hoặc: bash src/python/ETL/f_late_data/run_late_data.sh bronze 2026-11-01
--- =====================================================================================
+-- raw_user_review sang bronze theo ngày, như bản product_snapshot_daily
 
 -- 0) ---------------------------------------------------------------------------------
 ALTER TABLE raw_user_review
@@ -47,9 +31,7 @@ WHERE toDate(ingested_at) = {run_date:Date}
   AND idempotency_key NOT IN (SELECT idempotency_key FROM bronze_user_review__day_stage);
 
 
--- 2) ---------------------------------------------------------------------------------
--- Ánh xạ cột chép nguyên từ ../load_bronze_review_snapshot.sql. Sửa bên đó thì sửa cả ở đây
--- và ở f_late_data/02_load_late_to_bronze.sql.
+-- 2) stage sang bronze, ánh xạ cột chép từ load_bronze_review_snapshot
 INSERT INTO bronze_user_review (
     idempotency_key,
     url_id,
@@ -98,10 +80,7 @@ FROM (
 ) AS r;
 
 
--- 3) ---------------------------------------------------------------------------------
--- Lightweight UPDATE: chỉ ghi 1 patch part chứa các dòng được gán (khoảng 0,1 s). ALTER TABLE ... UPDATE
--- (mutation) phải viết lại mọi part của bảng, khoảng 0,3–0,45 s / part trên bind mount Windows, và càng chậm khi
--- raw có thêm partition. Cần setting enable_block_number_column / enable_block_offset_column (bước 0).
+-- 3) Lightweight UPDATE gán processed_at (nhanh hơn mutation)
 UPDATE raw_user_review
     SET processed_at = {processed_at:DateTime('Asia/Ho_Chi_Minh')}
     WHERE toDate(ingested_at) = {run_date:Date}

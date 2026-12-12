@@ -1,23 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# deploy.sh - CHẠY TRÊN MANAGER, từ bất kỳ thư mục nào.
-# Nạp env/stack.env + env/resources.env (để nội suy ${VAR}) rồi render compose và đẩy vào Swarm:
-#
-#   ./deploy.sh            # deploy / cập nhật stack (trước đó kiểm tra cluster.id Kafka trên storage-1..3)
-#   SKIP_KAFKA_ID_CHECK=1 ./deploy.sh   # bỏ qua bước kiểm tra đó
-#   ./deploy.sh config     # chỉ in compose đã render (kiểm tra, không deploy)
-#   ./deploy.sh rm         # gỡ stack (KHÔNG xoá dữ liệu bind mount)
-#
-# Vì sao phải chạy qua script: `docker stack deploy` chỉ nội suy ${VAR} từ biến môi trường
-# của shell, không tự đọc env/stack.env, env/resources.env. Script `set -a` nạp 2 file đó rồi
-# gọi thẳng `docker stack deploy -c deploy-compose.yml`.
-# KHÔNG dùng `docker compose config | docker stack deploy -c -`: compose chuẩn hoá cpus thành số
-# (stack báo "cpus: must be a string"), published thành chuỗi và thêm khoá `name:`.
-#
-# Kiểm tra trước khi chạy: nhãn node đủ (01), thư mục trên từng máy (00), EFS (05),
-# secrets/*.txt tạo từ *.template, đã build + push image dashboard (04) và spark (06)
-# và điền <REGISTRY> trong env/stack.env.
-# =============================================================================
+# Deploy stack: ./deploy.sh [deploy|config|rm]
 set -euo pipefail
 
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
@@ -32,9 +14,7 @@ set +a
 STACK="${STACK_NAME:-ecom}"
 cmd="${1:-deploy}"
 
-# --- kiểm tra tối thiểu ---
-# Mọi biến khai báo trong 2 file env phải có giá trị (docker stack không luôn báo lỗi với ${VAR:?},
-# ví dụ KAFKA_HEAP thiếu thì nó render "-Xms -Xmx" mà không dừng).
+# Kiểm tra tối thiểu: mọi biến trong 2 file env phải có giá trị
 missing=""
 for v in $(grep -hoE '^[A-Z_][A-Z0-9_]*=' env/stack.env env/resources.env | tr -d '='); do
   [ -n "${!v:-}" ] || missing="${missing} ${v}"
@@ -47,11 +27,7 @@ if grep -v '^[[:space:]]*#' env/stack.env | grep -q '<REGISTRY>'; then
   echo "Chưa thay <REGISTRY> trong env/stack.env (DASHBOARD_IMAGE, SPARK_IMAGE)"; exit 1
 fi
 
-# --- Kafka: CLUSTER_ID trong env phải khớp cluster.id đã format trên đĩa từng máy storage ---
-# Kafka đã format ${DATA_ROOT}/kafka/data/meta.properties ở lần chạy đầu. Đổi CLUSTER_ID sau đó thì
-# broker chết với "Invalid cluster.id in meta.properties". meta.properties nằm trên máy storage-N,
-# nên chạy 1 job Swarm ngắn (image Kafka, đã có sẵn trên máy) gắn vào đúng máy đó để đọc.
-# Bỏ qua: SKIP_KAFKA_ID_CHECK=1 ./deploy.sh
+# Kafka: CLUSTER_ID trong env phải khớp cluster.id trên đĩa
 check_kafka_cluster_id() {
   local want ids="" i name state out
   want="$(grep -E '^CLUSTER_ID=' env/kafka.common.env | tail -1 | cut -d= -f2- | tr -d '"'"'"'[:space:]')"

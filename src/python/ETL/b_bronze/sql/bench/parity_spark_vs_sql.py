@@ -28,8 +28,7 @@ from pyspark.sql import SparkSession, functions as F                            
 import preprocessing_func.product_snapshot_norm as P                                        # noqa: E402
 import preprocessing_func.review_snapshot_norm as R                                         # noqa: E402
 
-# (tên, biểu thức Spark giống job + ép kiểu đích, biểu thức SQL giống loader, kiểu so sánh, các chuỗi input)
-# Kiểu so sánh: str | int | f32 (so sau khi làm tròn về float32) | ts (epoch giây)
+# (tên, biểu thức Spark, biểu thức SQL, kiểu so sánh, input)
 LOWER_CASES = ["ĐẠI HỌC BÁCH KHOA", "Áo Thun ƯỚT", "İSTANBUL", "ΣΟΦΟΣ", "STRASSE ẞ", "ǅungla", "ＡＢＣ", "Ⅻ", "mixed Case 123"]
 CASES = [
     ("normalize_price", lambda c: F.coalesce(P.normalize_price(c).cast("float"), F.lit(0.0).cast("float")),

@@ -1,9 +1,4 @@
--- SCD Type 2 cho sản phẩm.
--- Mỗi product_sk của silver là 1 version. Gold tính lại toàn bộ lịch sử version theo url_id:
---   valid_from = lần đầu version xuất hiện trong silver_snapshot
---   valid_to   = valid_from của version kế tiếp (NULL nếu là version mới nhất)
--- Vì tính lại toàn bộ + ReplacingMergeTree nên version cũ được "đóng" (valid_to, is_current)
--- mà không cần ALTER TABLE ... UPDATE.
+-- SCD Type 2 cho sản phẩm, tính lại toàn bộ lịch sử version
 INSERT INTO gold_dim_product (
     product_key,
     product_id,

@@ -1,6 +1,4 @@
--- M4. 1 dòng / ngày / seller. Chạy sau 01.
--- Nguồn: F2 (bán, giá: cùng định nghĩa với M2, M3), F5 (rating seller), F3, gold_dim_seller, mart_kpi_daily.
--- Không lấy units/revenue/giá từ F5: F5 tính giá TB có cả lần crawl thiếu giá (sell_price = 0).
+-- M4. 1 dòng / ngày / seller. Chạy sau 01
 DROP TABLE IF EXISTS mart_seller_daily__stage;
 CREATE TABLE mart_seller_daily__stage AS mart_seller_daily;
 

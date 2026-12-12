@@ -1,11 +1,4 @@
-<!--
-  12-network.xml - mạng + múi giờ.
-  - listen_host 0.0.0.0: nhận kết nối từ container khác trong overlay (clickhouse-net).
-  - timezone Asia/Ho_Chi_Minh: toDate(ingested_at), now()... theo giờ Việt Nam trên mọi replica
-    (phải giống nhau giữa các replica để partition toDate(ingested_at) khớp).
-  - max_connections / keep_alive: giữ mặc định, chỉnh khi cần.
-  Hostname của replica trong interserver (fetch part) đặt ở macros/chN.xml (interserver_http_host).
--->
+<!-- Mạng (listen 0.0.0.0) và múi giờ Asia/Ho_Chi_Minh -->
 <clickhouse>
     <listen_host>0.0.0.0</listen_host>
     <timezone>Asia/Ho_Chi_Minh</timezone>

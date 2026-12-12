@@ -1,22 +1,4 @@
--- M7. 1 dòng / ngày sale / sản phẩm có mặt vào ngày sale. Chạy sau 01.
--- Nguồn: F1 (giá theo từng lần crawl, bỏ giá 0), F2 (lượng bán), gold_dim_date, dim brand/seller/category.
---
--- Ngày sale = gold_dim_date.sale_event != '' và nằm trong khoảng ngày có dữ liệu.
--- Cửa sổ của sự kiện D: [D-30, D+1].
---   - Ngày baseline: các ngày trong [D-30, D-1] KHÔNG phải ngày sale.
---   - Giá tham chiếu:
---       ref_sell_median_30d = trung vị (theo ngày) của giá bán ngày baseline -> giá "bình thường"
---       ref_sell_min_30d    = giá bán thấp nhất mọi ngày trong [D-30, D-1]  -> như Chỉ thị Omnibus (EU)
---       ref_list_median_30d = trung vị giá gốc ngày baseline
---   - Lượng bán nền: TB units_sold_est các ngày baseline, bỏ thêm ngày ngay sau ngày sale (bị dồn số bán)
---     và ngày có days_since_prev_obs > 1 (gộp nhiều ngày).
---
--- discount_verdict:
---   'không đủ dữ liệu' : không có giá ngày sale hoặc không có ngày baseline
---   'giảm giá ảo'      : giá gốc bị nâng >= 10% so với bình thường NHƯNG giá bán thật giảm < 5%
---   'giảm thật'        : giá bán thấp hơn giá bình thường >= 5%
---   'giảm danh nghĩa'  : có ghi % giảm >= 10 nhưng giá bán không thấp hơn bình thường (giảm < 5%)
---   'không giảm'       : còn lại
+-- M7. 1 dòng / ngày sale / sản phẩm, xếp loại giảm giá
 DROP TABLE IF EXISTS mart_sale_event_product__stage;
 CREATE TABLE mart_sale_event_product__stage AS mart_sale_event_product;
 

@@ -1,7 +1,4 @@
--- M3. 1 dòng / ngày / brand / category cấp 1. Chạy sau 01.
--- Nguồn: F2, F3, gold_dim_brand, gold_dim_category, mart_kpi_daily.
--- brand_key của gold đã gộp các cách viết khác nhau (entity resolution theo brand_normalized).
--- Sản phẩm được gán cho brand và category CUỐI NGÀY (khóa của F2).
+-- M3. 1 dòng / ngày / brand / category cấp 1. Chạy sau 01
 DROP TABLE IF EXISTS mart_brand_daily__stage;
 CREATE TABLE mart_brand_daily__stage AS mart_brand_daily;
 

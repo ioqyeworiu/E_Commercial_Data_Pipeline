@@ -1,21 +1,8 @@
--- =====================================================================================
--- DATA QUALITY - ĐỐI SOÁT XUYÊN TẦNG (raw -> bronze -> silver -> gold)
--- B01 / S04 / G04 so từng cặp tầng trên TOÀN BỘ dữ liệu. File này chia theo NGÀY quan sát để chỉ ra
--- dữ liệu rơi ở ngày nào, bước nào (thường do 1 lần chạy job lỗi giữa chừng), và đo độ trễ giữa các tầng.
---
---   X01 reconciliation  Phễu theo ngày observed_at: số dòng mỗi bước phải bằng số khóa của bước trước
---                       (raw dòng -> raw khóa khác nhau -> bronze -> silver_snapshot -> gold F1)
---   X02 reconciliation  (file 06_lost_keys_debug.sql) liệt kê khóa bị rơi ; run_dq.sh chỉ chạy khi X01 FAIL
---   X03 timeliness      Tầng sau chậm hơn raw bao nhiêu giờ (max observed_at) -> phát hiện tầng chưa dựng lại
---
--- Cuối file có 1 SELECT in bảng phễu đầy đủ theo ngày (không ghi vào dq_check_result) để làm evidence.
--- Chạy: bash run_dq.sh cross
--- =====================================================================================
+-- DQ xuyên tầng: X01 phễu theo ngày, X03 độ trễ giữa các tầng
 
 
 
--- ---------------------------------------------------------------- X01 phễu theo ngày
--- raw được phép có dòng lặp (R07) -> mốc so sánh của bronze là SỐ KHÓA raw, không phải số dòng raw.
+-- ---- X01 phễu theo ngày ---- mốc của bronze là số khóa raw
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -61,9 +48,7 @@ GROUP BY c.1, c.2, c.3, scope;
 
 
 
--- ---------------------------------------------------------------- X03 độ trễ giữa các tầng
--- So lần quan sát mới nhất của mỗi tầng với raw. Bronze / silver / gold là batch chạy tay, nên chậm vài giờ
--- là bình thường ; chậm > 1 ngày nghĩa là quên dựng lại tầng đó sau khi crawl thêm.
+-- ---- X03 độ trễ giữa các tầng ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT

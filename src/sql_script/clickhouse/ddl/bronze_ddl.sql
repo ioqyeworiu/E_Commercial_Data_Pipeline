@@ -26,7 +26,7 @@ ENGINE MergeTree
 PARTITION BY toDate(ingested_at)
 ORDER BY (url_id, observed_at);
 
--- Migration cho bảng đã tạo trước đó:
+-- Migration cho bảng đã tạo trước đó
 -- ALTER TABLE bronze_product_snapshot ADD COLUMN IF NOT EXISTS brand_normalized Nullable(String) AFTER brand;
 
 

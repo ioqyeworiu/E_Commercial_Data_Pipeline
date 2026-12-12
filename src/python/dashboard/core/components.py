@@ -17,9 +17,7 @@ from core.sql_catalog import catalog
 DASH = "—"
 
 
-# ---------------------------------------------------------------------------------------------------
-# Định dạng số kiểu Việt Nam (1.234.567 ; 12,5%)
-# ---------------------------------------------------------------------------------------------------
+# ---- Định dạng số kiểu Việt Nam (1.234.567 ; 12,5%) ----
 _SWAP = str.maketrans({",": ".", ".": ","})
 
 
@@ -89,9 +87,7 @@ def money_scale(values) -> tuple[float, str]:
     return 1.0, "₫"
 
 
-# ---------------------------------------------------------------------------------------------------
-# CSS: theme trắng hiện đại, dịu mắt (màu lấy từ theme.tokens() nên đúng cho cả sáng lẫn tối)
-# ---------------------------------------------------------------------------------------------------
+# ---- CSS: theme trắng hiện đại, màu từ theme.tokens() ----
 PAGE_ICONS = {1: "monitoring", 2: "category", 3: "storefront", 4: "sell", 5: "reviews", 6: "inventory_2"}
 
 
@@ -191,10 +187,7 @@ def inject_css() -> None:
     )
 
 
-# Streamlit 1.67 lưu theme người xem chọn ở localStorage["stActiveTheme-<đường dẫn lúc tải trang>-v2"]
-# ("Light" | "Dark" | "System"); khi chưa chọn thì tự ghi "System" (= theo hệ điều hành). Script dưới đổi mặc định
-# thành "Light" (hoặc lựa chọn người xem đã chọn ở trang khác, nhớ trong ecomThemePref) rồi tải lại trang đúng một
-# lần nếu theme đang hiện bị sai.
+# Đổi theme mặc định của Streamlit thành Light (tải lại tối đa 1 lần)
 _DEFAULT_LIGHT_JS = """
 <script>
 (() => {
@@ -233,9 +226,7 @@ def default_light_theme() -> None:
     st.html(_DEFAULT_LIGHT_JS, unsafe_allow_javascript=True)
 
 
-# ---------------------------------------------------------------------------------------------------
-# Tiêu đề trang / section
-# ---------------------------------------------------------------------------------------------------
+# ---- Tiêu đề trang / section ----
 def page_header(dashboard_no: int, title: str) -> None:
     d = catalog().dashboards.get(dashboard_no)
     intro = d.intro if d else ""
@@ -262,9 +253,7 @@ def section(title: str, sub: str | None = None) -> None:
     st.markdown(body, unsafe_allow_html=True)
 
 
-# ---------------------------------------------------------------------------------------------------
-# Card biểu đồ
-# ---------------------------------------------------------------------------------------------------
+# ---- Card biểu đồ ----
 def _is_control_flow(exc: BaseException) -> bool:
     """st.rerun / st.stop / st.switch_page dùng exception riêng: không được nuốt."""
     return type(exc).__module__.startswith("streamlit") and type(exc).__name__.endswith(("Exception", "Error")) and \
@@ -330,9 +319,7 @@ def data_expander(qid: str, df: pd.DataFrame) -> None:
         )
 
 
-# ---------------------------------------------------------------------------------------------------
-# Thẻ KPI
-# ---------------------------------------------------------------------------------------------------
+# ---- Thẻ KPI ----
 def kpi(col, label: str, value: str, delta: str | None = None, *, help: str | None = None,
         delta_color: str = "normal", delta_desc: str | None = None, icon: str | None = None,
         accent: str | None = None) -> None:
@@ -355,11 +342,7 @@ def growth_delta(pct: Any) -> str | None:
     return None if missing(pct) else fmt_pct(pct, 1, signed=True)
 
 
-# ---------------------------------------------------------------------------------------------------
-# Bảng có định dạng
-# ---------------------------------------------------------------------------------------------------
-# kind: text | int | num1 | num2 | vnd (đầy đủ) | vndc (rút gọn) | count | pct | pct_signed | share (thanh %) |
-#       star | date | datetime | bool
+# ---- Bảng có định dạng ---- kind: text, int, vnd, pct, star, date...
 def _formatter(kind: str) -> Callable[[Any], str] | None:
     return {
         "int": lambda v: fmt_num(v, 0),

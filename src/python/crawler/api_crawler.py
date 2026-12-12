@@ -80,9 +80,7 @@ METRIC_FIELDS = [
     "message_bytes", "n_requests", "n_reviews", "http_status", "error_message",
 ]
 
-# --------------------------------------------------------------------------- #
-# Endpoint (bắt được từ network log của trang sản phẩm)
-# --------------------------------------------------------------------------- #
+# ---- Endpoint (bắt được từ network log của trang sản phẩm) ----
 API_PRODUCT = "https://tiki.vn/api/v2/products/{product_id}"
 API_REVIEWS = "https://tiki.vn/api/v2/reviews"
 API_SELLER_WIDGET = "https://api.tiki.vn/product-detail/v2/widgets/seller"
@@ -132,9 +130,7 @@ def parse_ids_from_url(url: str):
     return int(m.group(1)), (int(s.group(1)) if s else None)
 
 
-# --------------------------------------------------------------------------- #
-# HTTP client: 1 instance / thread (requests.Session không thread-safe)
-# --------------------------------------------------------------------------- #
+# ---- HTTP client: 1 instance mỗi thread ----
 class TikiApi:
     def __init__(self, user_agent=USER_AGENT, delay=REQUEST_DELAY, timeout=REQUEST_TIMEOUT):
         self.delay = delay
@@ -196,9 +192,7 @@ class TTLCache:
             self._data[key] = (monotonic(), value)
 
 
-# --------------------------------------------------------------------------- #
-# Map response API -> thực thể
-# --------------------------------------------------------------------------- #
+# ---- Map response API -> thực thể ----
 def build_product(p: dict, spid, seller_id, leaf_category_id) -> dict:
     stock = p.get("stock_item") or {}
     inventory = p.get("inventory") or {}
@@ -457,9 +451,7 @@ def build_review_and_user(rv: dict):
     return review, user
 
 
-# --------------------------------------------------------------------------- #
-# Cào 1 sản phẩm -> 1 record JSON
-# --------------------------------------------------------------------------- #
+# ---- Cào 1 sản phẩm -> 1 record JSON ----
 class ProductFetcher:
     def __init__(self, api: TikiApi, cache: TTLCache, max_review_pages=MAX_REVIEW_PAGES):
         self.api = api
@@ -625,9 +617,7 @@ def encode_record(record: dict) -> bytes:
     return message
 
 
-# --------------------------------------------------------------------------- #
-# Kafka + Postgres
-# --------------------------------------------------------------------------- #
+# ---- Kafka + Postgres ----
 def ensure_topic(broker=KAFKA_BROKER, topic=KAFKA_TOPIC,
                  partitions=KAFKA_TOPIC_PARTITIONS, replication=KAFKA_TOPIC_REPLICATION) -> bool:
     """Tạo topic nếu chưa có. Trả về True nếu vừa tạo."""
@@ -828,9 +818,7 @@ class ApiCrawler:
         self.stop_event.set()
 
 
-# --------------------------------------------------------------------------- #
-# Entry point
-# --------------------------------------------------------------------------- #
+# ---- Entry point ----
 def run_test(urls, out_path, max_review_pages):
     fetcher = ProductFetcher(TikiApi(), TTLCache(ENTITY_CACHE_TTL_SEC), max_review_pages)
     records = []

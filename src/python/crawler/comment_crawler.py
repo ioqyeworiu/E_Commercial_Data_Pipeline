@@ -181,9 +181,7 @@ def maintain_driver_health(crawler, urls_since_restart: int) -> int:
     clear_driver_cache(crawler.driver)
     return urls_since_restart
 
-# --------------------------------------------------------------------------- #
-# Crawler chính
-# --------------------------------------------------------------------------- #
+# ---- Crawler chính ----
 class CommentCrawler(BaseCrawler):
     def __init__(self, kafka_producer, db_engine, metric_writer_lock, **kwargs):
         super().__init__(**kwargs)
@@ -201,8 +199,7 @@ class CommentCrawler(BaseCrawler):
                     writer.writerow(row)
 
     def _poll_loop(self, stop_event):
-        # Chạy liên tục trong suốt vòng đời crawler, không chờ queue đầy
-        # mới poll -> callback được xử lý gần như ngay khi broker ack.
+        # Poll liên tục để callback chạy ngay khi broker ack
         while not stop_event.is_set():
             try:
                 self.producer.poll(POLL_INTERVAL)

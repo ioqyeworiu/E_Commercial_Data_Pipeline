@@ -9,10 +9,7 @@ CLICKHOUSE_TABLE = "raw_user_review"
 CLICKHOUSE_USER = "clickhouse"
 CLICKHOUSE_PASSWORD = "123456"
 
-# Khóa idempotency của review = nội dung ỔN ĐỊNH của review (sửa 2026-11-28).
-# comment_crawler gán MỘT observed_at cho mọi review của một lần crawl trang, nên khóa cũ (url_id, observed_at)
-# làm dropDuplicates chỉ giữ 1 review / lần crawl. Không đưa vào khóa các trường đổi giữa 2 lần crawl
-# (rate_time / use_time là thời gian tương đối, "Đã viết", "Đã nhận", joined_duration) -> crawl lại cùng review ra cùng khóa.
+# Khóa idempotency review = nội dung ổn định của review
 idempotency_cols = ["url_id", "user_name", "comment", "star_score", "prod_properties"]
 
 user_review_schema = StructType([

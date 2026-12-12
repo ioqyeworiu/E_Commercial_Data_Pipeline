@@ -16,7 +16,7 @@ import streamlit as st
 
 EXPECTED_QUERIES = 43
 
-# Header phải có "| Biểu đồ:" để không nhầm với comment kiểu "-- [6.1] - [6.4] đọc mart..." ở đầu file
+# Header phải có | Biểu đồ: để không nhầm comment đầu file
 HEADER_RE = re.compile(r"^--\s*\[(\d+)\.(\d+)\]\s*(.*\|\s*Biểu đồ\s*:.*)$")
 PARAM_RE = re.compile(r"\{(\w+):(\w+)\}")
 DASHBOARD_TITLE_RE = re.compile(r"^--\s*DASHBOARD\s+(\d+)\s*:\s*(.+)$", re.IGNORECASE)
@@ -56,7 +56,7 @@ def sql_dir() -> Path:
     env = os.getenv("DASHBOARD_SQL_DIR")
     if env:
         return Path(env)
-    # Chạy trên host: src/python/dashboard/core -> src/sql_script/clickhouse/query_dashboard
+    # Chạy trên host: đường dẫn tới query_dashboard
     return Path(__file__).resolve().parents[3] / "sql_script" / "clickhouse" / "query_dashboard"
 
 
@@ -71,7 +71,7 @@ def _balanced(text: str) -> bool:
 def _parse_file(path: Path) -> tuple[Dashboard, list[Query]]:
     lines = path.read_text(encoding="utf-8").splitlines()
 
-    # ---- phần đầu file: "-- DASHBOARD n: TÊN" + đoạn mô tả tới dòng comment trống đầu tiên
+    # ---- phần đầu file: DASHBOARD n + đoạn mô tả ----
     number, title, intro_lines = 0, path.stem, []
     first_header = next((i for i, l in enumerate(lines) if HEADER_RE.match(l)), len(lines))
     in_intro = False
@@ -100,8 +100,7 @@ def _parse_file(path: Path) -> tuple[Dashboard, list[Query]]:
         name, _, hint = rest.partition("|")
         hint = re.sub(r"^\s*Biểu đồ\s*:\s*", "", hint).strip()
 
-        # comment ngay sau header: phần nối của gợi ý biểu đồ (ngoặc chưa đóng / dòng kết thúc bằng ',')
-        # rồi tới ghi chú
+        # Comment sau header: phần nối gợi ý biểu đồ, rồi tới ghi chú
         j = i + 1
         notes: list[str] = []
         while j < len(lines) and lines[j].startswith("--") and not HEADER_RE.match(lines[j]):

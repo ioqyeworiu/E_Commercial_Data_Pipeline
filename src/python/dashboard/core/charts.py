@@ -41,7 +41,7 @@ def two_panel(top: str, bottom: str, *, height: int = 460, ratio: float = 0.66, 
     f.update_xaxes(showgrid=False, showline=True, linecolor=t.axis)
     f.update_yaxes(showgrid=True, gridcolor=t.grid, zeroline=False)
     f.update_xaxes(showticklabels=False, showline=False, row=1, col=1)
-    # legend dưới trục X: không đè tiêu đề panel (trên trái) hay nhãn ngày sale (trên)
+    # Legend dưới trục X để không đè tiêu đề và nhãn ngày sale
     f.update_layout(legend=dict(orientation="h", x=0, xanchor="left", y=-0.07, yanchor="top", traceorder="normal"),
                     margin=dict(l=8, r=16, t=40, b=48))
     return f

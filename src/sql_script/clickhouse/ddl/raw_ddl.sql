@@ -53,7 +53,7 @@ ORDER BY (url_id, observed_at)
 SETTINGS enable_block_number_column = 1, enable_block_offset_column = 1;  -- cho lightweight UPDATE processed_at
 
 
--- Migration cho bảng đã tạo trước đó (f_late_data/00_late_setup.sql cũng chạy 2 lệnh này):
+-- Migration cho bảng cũ (00_late_setup.sql cũng chạy các lệnh này)
 -- ALTER TABLE raw_product_snapshot ADD COLUMN IF NOT EXISTS processed_at Nullable(DateTime('Asia/Ho_Chi_Minh')) DEFAULT NULL AFTER ingested_at;
 -- ALTER TABLE raw_user_review ADD COLUMN IF NOT EXISTS processed_at Nullable(DateTime('Asia/Ho_Chi_Minh')) DEFAULT NULL AFTER ingested_at;
 -- ALTER TABLE raw_product_snapshot MODIFY SETTING enable_block_number_column = 1, enable_block_offset_column = 1;

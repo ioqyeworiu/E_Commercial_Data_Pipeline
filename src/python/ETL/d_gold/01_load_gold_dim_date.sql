@@ -1,5 +1,4 @@
--- Sinh lịch 2015-01-01 -> 2030-12-31 (review trên Tiki có thể từ nhiều năm trước).
--- Chạy 1 lần là đủ ; chạy lại vẫn an toàn (ReplacingMergeTree).
+-- Sinh lịch 2015-01-01 đến 2030-12-31, chạy lại vẫn an toàn
 INSERT INTO gold_dim_date (
     date_key,
     full_date,
@@ -41,7 +40,7 @@ SELECT
     toYYYYMM(d) AS year_month,
     toDayOfWeek(d) >= 6 AS is_weekend,
     toDayOfMonth(d) = toMonth(d) AS is_double_day,
-    -- Black Friday = ngày sau Lễ Tạ ơn (thứ Năm thứ 4 của tháng 11) -> thứ Sáu từ 23 đến 29/11
+    -- Black Friday: thứ Sáu từ 23 đến 29/11
     toMonth(d) = 11 AND toDayOfWeek(d) = 5 AND toDayOfMonth(d) BETWEEN 23 AND 29 AS is_black_friday,
     arrayExists(t -> d >= t AND d < t + 3, tet_days) AS is_tet,
     multiIf(

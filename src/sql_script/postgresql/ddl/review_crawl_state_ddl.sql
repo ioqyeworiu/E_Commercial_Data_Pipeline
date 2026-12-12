@@ -1,6 +1,4 @@
--- Trạng thái cào review tăng dần của api_review_crawler.py (1 dòng / URL trong crawl_state).
--- Crawler tự chạy câu lệnh này lúc khởi động (CREATE ... IF NOT EXISTS) và tự thêm URL mới;
--- giữ đồng bộ với STATE_DDL trong src/python/crawler/api_review_crawler.py.
+-- Trạng thái cào review tăng dần, giữ đồng bộ STATE_DDL của crawler
 CREATE TABLE IF NOT EXISTS public.review_crawl_state
 (
     url_id                 INTEGER PRIMARY KEY REFERENCES public.crawl_state (id) ON DELETE CASCADE,

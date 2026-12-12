@@ -1,21 +1,4 @@
--- =====================================================================================
--- TEST: chèn dữ liệu đến muộn 1–3 ngày vào raw, lấy từ các dòng của bộ dữ liệu test (url_id >= 1.000.000).
--- Bộ sinh test_data chỉ tạo dòng muộn vài phút (crawl sát nửa đêm, ClickHouse nhận sau 0h),
--- nên file này thêm dòng muộn nhiều ngày để kiểm tra f_late_data. CHẠY 1 LẦN, sau generate.
--- cleanup_test_data.sql xóa được các dòng này (cùng điều kiện url_id >= 1.000.000).
---
--- raw_product_snapshot, khoảng 2.000 dòng (1/5.000 số dòng test), chia 4 loại theo hash của key:
---   kind 0: Kafka gửi lại muộn. Giữ nguyên dòng (cùng idempotency_key), chỉ đổi ingested_at sang 1–3 ngày sau.
---           Key đã có trong bronze -> f_late_data không ghi thêm, chỉ gán processed_at (already_in_bronze).
---   kind 1..3: dòng MỚI muộn kind ngày (lần crawl khác, observed_at lệch 30 giây) -> idempotency_key mới
---           -> f_late_data phải ghi vào bronze (inserted_keys).
--- raw_user_review, khoảng 260 dòng: chỉ kiểu Kafka gửi lại muộn 1–3 ngày (khóa review là nội dung review).
--- ingested_at = 0h ngày (ngày quan sát + số ngày muộn) + một số giây ngẫu nhiên trong ngày.
---
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> -d ecommercial_warehouse \
---       --multiquery < src/python/ETL/f_late_data/test/inject_late_rows.sql
--- rồi: bash src/python/ETL/f_late_data/run_late_data.sh backfill
--- =====================================================================================
+-- TEST: chèn dữ liệu muộn 1-3 ngày vào raw, chạy 1 lần sau generate
 
 INSERT INTO raw_product_snapshot (
     url_id, title, brand, price, discount, sell_price, sold, product_rate, product_rate_cnt,
@@ -26,7 +9,7 @@ SELECT
     url_id, title, brand, price, discount, sell_price, sold, product_rate, product_rate_cnt,
     category_tree, brand_origin, made_in, warranty, description, seller, seller_rate, seller_rate_cnt,
     additional_info, new_observed_at, new_ingested_at,
-    -- giống load_raw_product_snapshot.py: sha2(concat_ws('\u0001', url_id, observed_at), 256)
+    -- Giống idempotency_key của load_raw_product_snapshot.py
     if(kind = 0, idempotency_key, lower(hex(SHA256(concat(url_id, '\x01', new_observed_at)))))
 FROM (
     SELECT
@@ -35,11 +18,7 @@ FROM (
         additional_info, observed_at, idempotency_key,
         cityHash64(idempotency_key, 'late_kind') % 4 AS kind,
         if(kind = 0, 1 + cityHash64(idempotency_key, 'late_days') % 3, kind) AS inj_late_days,
-        -- '2026-10-08T03:12:45.123456+07:00': ký tự 18..19 là giây. Dòng mới = 1 lần crawl khác, lệch 30 giây
-        -- trong cùng phút: (giây + 30) % 60. Không bao giờ qua nửa đêm nên ngày quan sát giữ nguyên.
-        -- Phải lệch ít nhất 1 giây: bronze lưu observed_at dạng DateTime (theo giây). Bản cũ chỉ +1 micro giây
-        -- nên mỗi dòng mới trùng (url_id, observed_at) với dòng gốc; silver chỉ có hạng rank() = 1, nên ra
-        -- 2 dòng bằng nhau (xem LATE_DATA.md, mục 8).
+        -- Dòng mới lệch 30 giây trong cùng phút, ngày quan sát giữ nguyên
         if(kind = 0, observed_at,
            concat(substring(observed_at, 1, 17),
                   leftPad(toString((toUInt8OrZero(substring(observed_at, 18, 2)) + 30) % 60), 2, '0'),

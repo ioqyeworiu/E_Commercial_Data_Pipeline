@@ -1,7 +1,5 @@
 #!/usr/bin/env bash
-# Theo dõi 1 lần chạy đang diễn ra (dùng khi shell của measure_spark.sh bị dừng vì máy thiếu RAM):
-# tiếp tục lấy mẫu vào results/<label>/samples.csv, giữ chốt bảo vệ RAM, in ra khi stage đổi / job xong.
-#   bash watch_run.sh <label>
+# Theo dõi lần chạy đang diễn ra: bash watch_run.sh <label>
 set -u
 export MSYS_NO_PATHCONV=1
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"

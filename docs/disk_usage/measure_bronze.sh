@@ -1,6 +1,5 @@
 #!/usr/bin/env bash
-# Đo 1 lần chạy job bronze: thời gian, exit code, và lấy mẫu dung lượng đĩa mỗi 30s.
-# usage: measure_bronze.sh <label> <workdir trong spark_master> <job.py>
+# Đo job bronze. Dùng: measure_bronze.sh <label> <workdir> <job.py>
 set -u
 export MSYS_NO_PATHCONV=1
 label=$1; workdir=$2; job=$3

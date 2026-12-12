@@ -1,5 +1,4 @@
--- Đọc từ bronze_user_review vì silver_user / silver_review chưa được triển khai.
--- Khi có silver_user thì đổi nguồn sang silver_user.
+-- Đọc bronze_user_review vì chưa có silver_user
 INSERT INTO gold_dim_reviewer (
     user_key,
     user_name,

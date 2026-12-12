@@ -1,15 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 05_mount_efs.sh - CHẠY TRÊN 3 MANAGER VÀ 3 SPARK-WK (sudo). Mount AWS EFS và tạo thư mục Spark.
-# EFS chỉ dùng cho Spark: checkpoint (master + worker cùng thấy) và recovery của spark-master
-# (master có thể chạy trên bất kỳ manager nên cả 3 manager đều phải mount).
-#
-#   sudo EFS_ID=fs-0123456789abcdef0 ./05_mount_efs.sh
-#   (REGION mặc định ap-southeast-2; điểm mount mặc định /mnt/efs; EFS_ROOT=/mnt/efs/ecom)
-#
-# Yêu cầu: security group của EFS cho phép TCP 2049 từ 6 máy trên. Dùng NFSv4.1 thuần (nfs-common),
-# không cần amazon-efs-utils (không mã hoá khi truyền; muốn TLS thì cài efs-utils và dùng -t efs -o tls).
-# =============================================================================
+# Mount AWS EFS và tạo thư mục Spark (sudo EFS_ID=...)
 set -euo pipefail
 
 EFS_ID="${EFS_ID:?Đặt EFS_ID=fs-xxxxxxxx}"

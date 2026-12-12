@@ -59,9 +59,7 @@ ENTITY_CACHE_TTL_SEC = int(os.getenv("ENTITY_CACHE_TTL_SEC", "3600"))
 EMPTY_BATCH_SLEEP = 3
 POLL_INTERVAL = 0.1
 
-# --------------------------------------------------------------------------- #
-# Endpoint (bắt được từ network log của trang sản phẩm)
-# --------------------------------------------------------------------------- #
+# ---- Endpoint (bắt được từ network log của trang sản phẩm) ----
 # trang sản phẩm
 API_PRODUCT = "https://tiki.vn/api/v2/products/{product_id}"
 API_REVIEWS = "https://tiki.vn/api/v2/reviews"
@@ -84,9 +82,7 @@ SPID_RE = re.compile(r"[?&]spid=(\d+)")
 HTML_TAG_RE = re.compile(r"<[^>]+>")
 
 
-# --------------------------------------------------------------------------- #
-# Tiện ích
-# --------------------------------------------------------------------------- #
+# ---- Tiện ích ----
 def now_iso() -> str:
     return datetime.now(tz=zone_info).isoformat()
 
@@ -141,9 +137,7 @@ def write_test_output(messages: list, out_path: str):
         json.dump(messages[0] if len(messages) == 1 else messages, f, ensure_ascii=False, indent=2)
 
 
-# --------------------------------------------------------------------------- #
-# HTTP client: 1 instance / thread (requests.Session không thread-safe)
-# --------------------------------------------------------------------------- #
+# ---- HTTP client: 1 instance mỗi thread ----
 class TikiApi:
     def __init__(self, user_agent=USER_AGENT, delay=REQUEST_DELAY, timeout=REQUEST_TIMEOUT):
         self.delay = delay
@@ -205,10 +199,7 @@ class TTLCache:
             self._data[key] = (monotonic(), value)
 
 
-# --------------------------------------------------------------------------- #
-# Sink: nơi crawler gửi message
-#   send(key, value, headers, on_delivery) ; on_delivery(err, partition, offset)
-# --------------------------------------------------------------------------- #
+# ---- Sink: nơi crawler gửi message (send, on_delivery) ----
 def ensure_topic(topic=KAFKA_TOPIC, broker=KAFKA_BROKER,
                  partitions=KAFKA_TOPIC_PARTITIONS, replication=KAFKA_TOPIC_REPLICATION) -> bool:
     """Tạo topic nếu chưa có. Trả về True nếu vừa tạo."""
@@ -317,9 +308,7 @@ class MetricWriter:
                 writer.writerow(row)
 
 
-# --------------------------------------------------------------------------- #
-# Khung crawler: claim URL từ Postgres -> cào song song -> gửi sink
-# --------------------------------------------------------------------------- #
+# ---- Khung crawler: claim URL, cào song song, gửi sink ----
 class ApiCrawlerBase:
     def __init__(self, sink, db_engine=None, metrics: MetricWriter | None = None,
                  workers=WORKERS, batch_size=BATCH_SIZE):

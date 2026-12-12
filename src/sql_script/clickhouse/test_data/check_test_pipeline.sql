@@ -1,7 +1,4 @@
--- =====================================================================================
--- Kiểm tra kết quả pipeline sau khi nạp bộ dữ liệu test (chạy qua run_test_pipeline.sh check).
--- "real" = dữ liệu crawl thật (url_id < 1.000.000), "test" = dữ liệu sinh (url_id >= 1.000.000).
--- =====================================================================================
+-- Kiểm tra pipeline sau khi nạp bộ test (real / test theo url_id)
 
 SELECT '1. SỐ DÒNG THEO TẦNG (fact có url_id)';
 SELECT layer, tbl, real_rows, test_rows, total FROM (

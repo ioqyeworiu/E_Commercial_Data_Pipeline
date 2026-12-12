@@ -23,7 +23,7 @@ VHDX=/e/DockerDesktopWSL/disk/docker_data.vhdx
 MIN_FREE_MB=${MIN_FREE_MB:-700}
 INTERVAL=${INTERVAL:-30}
 WORKERS="spark_worker_1 spark_worker_2"
-win() { cygpath -m "$1"; }   # docker.exe (Windows) không hiểu đường dẫn /e/... của Git Bash khi MSYS_NO_PATHCONV=1
+win() { cygpath -m "$1"; }   # docker.exe không hiểu đường dẫn /e/... khi MSYS_NO_PATHCONV=1
 
 mb() {  # "1.23GiB" / "512MiB" / "800KiB" -> MiB (số nguyên)
     awk -v v="$1" 'BEGIN { n = v + 0; if (v ~ /GiB/) n *= 1024; else if (v ~ /KiB/) n /= 1024; else if (v ~ /B$/ && v !~ /iB/) n /= 1048576; printf "%d", n }'

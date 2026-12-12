@@ -1,27 +1,8 @@
--- =====================================================================================
--- DATA QUALITY - TẦNG SILVER (silver_snapshot, silver_product, silver_brand, silver_seller, silver_category)
--- Silver là nơi dữ liệu được tách thành dimension có surrogate key (hash thuộc tính) + bảng snapshot.
--- Đo: khóa có duy nhất không, SCD2 có đúng không, snapshot có trỏ đúng vào dimension không, và silver có
--- giữ đủ / đúng dữ liệu của bronze không. Gold đọc silver nên mọi lỗi ở đây lan thẳng lên gold.
---
---   S01 uniqueness      SK duy nhất trong từng dimension ; (url_id, observed_at) duy nhất trong silver_snapshot
---   S02 consistency     SCD2 silver_product: mỗi url_id đúng 1 version is_current ; is_current <-> valid_to IS NULL
---   S03 integrity       SK trong silver_snapshot / silver_product không có trong dimension tương ứng (orphan)
---   S04 reconciliation  bronze -> silver_snapshot: khóa thiếu / thừa, bảo toàn tổng (giá, đã bán, lượt đánh giá) ;
---                       số dòng dimension = số tổ hợp thuộc tính khác nhau ở bronze
---   S05 consistency     Phân mảnh entity: số dòng silver trên 1 thực thể (seller theo tên, brand theo
---                       brand_normalized) -> bằng chứng cho việc gold phải gộp lại
---   S06 validity        silver_category: cấp rỗng xen giữa, danh mục rỗng ; silver_snapshot.url_id = 0
---
--- Chạy: bash run_dq.sh silver
--- =====================================================================================
+-- DQ tầng silver: S01 đến S06 (danh mục check ở README)
 
 
 
--- ---------------------------------------------------------------- S01 khóa duy nhất
--- Loader silver chỉ chèn SK chưa có, và chọn 1 dòng mỗi SK bằng row_number() = 1. Trước 2026-12-01 loader dùng
--- rank() = 1: 2 dòng bronze cùng SK và cùng observed_at (giây) hòa hạng nên bị chèn 2 lần (51 SK seller, 1 SK brand).
--- silver_snapshot append toàn bộ bronze -> chạy lại không TRUNCATE sẽ nhân đôi.
+-- ---- S01 khóa duy nhất ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -55,11 +36,7 @@ FROM (
 
 
 
--- ---------------------------------------------------------------- S02 SCD2 silver_product
--- url_id là khóa bền ; mỗi product_sk (hash url_id + title + made_in + warranty) là 1 version.
--- Đúng SCD2: version cũ phải được đóng (is_current = false, valid_to = valid_from của version kế tiếp).
--- Loader hiện chưa có bước đóng version (khối ALTER ... UPDATE đang bị comment), nên S02a sẽ báo FAIL
--- ở mọi sản phẩm có > 1 version. Gold (gold_dim_product) tự tính lại valid_to / is_current nên không bị ảnh hưởng.
+-- ---- S02 SCD2 silver_product ---- loader chưa đóng version
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -95,9 +72,7 @@ ARRAY JOIN [
 
 
 
--- ---------------------------------------------------------------- S03 toàn vẹn tham chiếu
--- Mỗi SK trong snapshot phải tìm được dòng ở dimension. Gold (07) LEFT JOIN rồi rơi về 'unknown' khi không thấy,
--- nên orphan ở đây không làm mất dòng nhưng làm sai brand / seller ở gold.
+-- ---- S03 toàn vẹn tham chiếu ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -137,10 +112,7 @@ GROUP BY scope;
 
 
 
--- ---------------------------------------------------------------- S04 đối soát bronze -> silver
--- S04a/b: so tập khóa (url_id, observed_at) bằng 1 GROUP BY trên hash (không JOIN 10 triệu x 10 triệu).
--- S04c: các tổng phải bằng nhau tuyệt đối. Giá bronze là Float32 nhưng luôn là số nguyên nên tổng Float64
---       của 10 triệu dòng vẫn chính xác (< 2^53) ; lệch nghĩa là có dòng bị mất / nhân đôi / biến đổi.
+-- ---- S04 đối soát bronze sang silver ----
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -202,8 +174,7 @@ ARRAY JOIN [
     ('sum(product_rate_cnt)', b_rcnt,  s_rcnt)
 ] AS c;
 
--- S04d: dimension dựng từ đầu thì số SK = số tổ hợp thuộc tính khác nhau ở bronze (đúng công thức hash của loader).
--- Thiếu = có thực thể ở bronze mà silver không có ; thừa = SK cũ không còn ở bronze hoặc bị chèn 2 lần.
+-- S04d: số SK = số tổ hợp thuộc tính khác nhau ở bronze
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT
@@ -229,9 +200,7 @@ FROM (
 
 
 
--- ---------------------------------------------------------------- S05 phân mảnh entity
--- Silver đưa thuộc tính hay đổi (seller_rate, brand_origin) vào khóa -> 1 thực thể thành nhiều SK.
--- Hệ số = số dòng / số thực thể. Đây là lý do gold gộp lại (brand theo brand_normalized, seller theo tên).
+-- ---- S05 phân mảnh entity ---- hệ số = số dòng / số thực thể
 INSERT INTO dq_check_result (run_id, layer, table_name, check_id, check_name, dq_dimension, column_name, scope,
                              total_rows, failed_rows, measured_value, unit, warn_threshold, fail_threshold, sample_value, note)
 SELECT

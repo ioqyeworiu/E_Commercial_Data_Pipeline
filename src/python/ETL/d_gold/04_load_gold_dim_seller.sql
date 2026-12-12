@@ -1,5 +1,4 @@
--- silver_seller sinh 1 seller_sk mới mỗi khi seller_rate / seller_rate_cnt đổi.
--- Gold gộp theo tên seller ; rating được đưa sang gold_fact_product_snapshot / gold_fact_seller_daily.
+-- Gold gộp seller theo tên, rating đưa sang fact
 INSERT INTO gold_dim_seller (
     seller_key,
     seller_name,

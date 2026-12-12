@@ -1,9 +1,7 @@
--- Số đo phía ClickHouse của 1 lần chạy job Spark (cửa sổ thời gian [t0, t1], epoch giây).
--- Chạy: clickhouse-client --param_t0=<start_epoch> --param_t1=<end_epoch> --multiquery < ch_side.sql
--- Chỉ lấy câu lệnh do JDBC driver của Spark gửi (http_user_agent chứa 'apache.spark').
+-- Số đo phía ClickHouse của 1 lần chạy job Spark (từ t0 đến t1)
 SYSTEM FLUSH LOGS;
 
--- 1) SELECT / INSERT: số lệnh, thời gian, CPU, RAM đỉnh, spill phía ClickHouse
+-- 1) SELECT / INSERT: số lệnh, thời gian, CPU, RAM, spill
 SELECT
     query_kind,
     count()                                                              AS queries,

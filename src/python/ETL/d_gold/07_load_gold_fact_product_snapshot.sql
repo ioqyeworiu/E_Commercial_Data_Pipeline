@@ -1,11 +1,4 @@
--- F1. 1 dòng / sản phẩm / lần crawl.
--- Đổi khóa silver sang khóa gold:
---   brand : silver brand_sk (hash brand_normalized + brand_origin) -> brand_normalized -> gold brand_key
---   seller: silver seller_sk (hash tên + rating) -> tên + rating tại thời điểm crawl -> gold seller_key
--- silver_snapshot là MergeTree thường nên có thể có dòng lặp khi nạp lại ; bảng đích là
--- ReplacingMergeTree ORDER BY (product_id, observed_at) nên dòng lặp được gộp khi merge / FINAL.
--- KHÔNG dùng ORDER BY ... LIMIT 1 BY ở đây: với 10 triệu dòng, LIMIT BY giữ hash set của mọi
--- (url_id, observed_at) trong RAM và làm ClickHouse (~2,7 GB) hết bộ nhớ.
+-- F1. 1 dòng / sản phẩm / lần crawl, đổi khóa silver sang gold
 INSERT INTO gold_fact_product_snapshot (
     product_id,
     observed_at,
@@ -71,6 +64,6 @@ FROM (
         SELECT seller_sk, name, seller_rate, seller_rate_cnt FROM silver_seller LIMIT 1 BY seller_sk
     ) AS se ON se.seller_sk = s.seller_sk
     WHERE s.url_id > 0
-    -- nạp tăng dần (tùy chọn):
+    -- Nạp tăng dần (tùy chọn)
     -- AND s.observed_at >= toDateTime({date_from:String}) AND s.observed_at < toDateTime({date_to:String})
 );

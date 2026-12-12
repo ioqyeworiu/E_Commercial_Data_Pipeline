@@ -1,4 +1,4 @@
-# Cấu hình Streamlit cho dashboard (đọc từ thư mục làm việc /app trong container)
+# Cấu hình Streamlit cho dashboard
 
 [server]
 headless = true
@@ -15,13 +15,7 @@ toolbarMode = "viewer"
 [runner]
 fastReruns = true
 
-# ---------------------------------------------------------------------------------------------------
-# Theme: trắng hiện đại, dịu mắt (mặc định) + bộ màu tối để người xem tự đổi trong menu ⋮ > Settings.
-# Mặc định sáng do core/components.default_light_theme() đặt (Streamlit tự nó mặc định theo hệ điều hành).
-# Màu lấy từ core/theme.py: nền trang = "plane" #f9fafb (trắng dịu, bớt chói hơn #ffffff), card = "surface" #ffffff,
-# chữ = "ink" #1f2937 (không dùng đen tuyền). Font Inter (hỗ trợ đủ dấu tiếng Việt) nạp từ Google Fonts, không có mạng thì dùng
-# font hệ thống.
-# ---------------------------------------------------------------------------------------------------
+# ---- Theme: trắng dịu (mặc định) + bộ màu tối, màu từ core/theme.py ----
 [theme]
 font = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"
 headingFont = "Inter:https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap, system-ui, sans-serif"

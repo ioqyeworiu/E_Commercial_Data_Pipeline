@@ -1,15 +1,4 @@
--- F2. 1 dòng / sản phẩm / ngày.
--- sold và product_rate_cnt là số LŨY KẾ -> lượng bán trong ngày = chênh lệch với ngày quan sát trước.
--- Ngày đầu tiên của mỗi sản phẩm không có mốc so sánh -> units_sold_est = NULL.
--- Tính lại toàn bộ để chênh lệch ngày đầu kỳ luôn đúng.
---
--- Bộ đếm lũy kế bị TRỐNG ở một lần crawl: bronze (normalize_sold, normalize_rating_count) đổi ô trống
--- thành 0, nên F1 có sold_cum = 0 xen giữa các giá trị dương. Nếu lần đó là lần crawl cuối ngày thì
--- sold_eod = 0 và ngày hôm sau bị tính bán = TOÀN BỘ số lũy kế (dữ liệu test: 34% số bán là ảo vì lỗi này).
--- Cách xử lý: bộ đếm lũy kế chỉ tăng, nên dùng MAX LŨY KẾ (running max) theo thời gian của từng sản phẩm
--- thay cho giá trị thô. Lần crawl bị trống giữ nguyên mức cao nhất đã thấy, không kéo bộ đếm về 0.
--- Đánh đổi: nếu Tiki reset "đã bán" của sản phẩm về số nhỏ hơn thì phần bán sau reset chỉ được tính
--- khi vượt lại mức cũ (tính thiếu, không tính thừa).
+-- F2. 1 dòng / sản phẩm / ngày, bán = chênh lệch max lũy kế
 INSERT INTO gold_fact_product_daily (
     date_key,
     product_id,
@@ -66,7 +55,7 @@ daily AS (
         avg(discount_pct) AS d_avg_discount_pct,
         max(discount_pct) AS d_max_discount_pct,
         max(sold_cum_clean) AS d_sold_eod,                         -- = giá trị max lũy kế ở lần crawl cuối ngày
-        -- rating không phải bộ đếm nên không lấy max ; chỉ bỏ lần crawl có rating 0 (ô trống hoặc chưa có đánh giá)
+        -- Rating không phải bộ đếm, chỉ bỏ lần crawl có rating 0
         argMaxIf(product_rate, observed_at, product_rate > 0) AS d_rating_eod,
         max(rate_cnt_clean) AS d_rating_cnt_eod,
         count() AS d_n_observations,

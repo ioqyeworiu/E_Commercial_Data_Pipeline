@@ -113,9 +113,7 @@ class BaseCrawler(ABC):
         signal.signal(signal.SIGINT, self._handle_signal)
         signal.signal(signal.SIGTERM, self._handle_signal)
 
-    # ------------------------------------------------------------------ #
-    # Vong doi chinh
-    # ------------------------------------------------------------------ #
+    # ---- Vong doi chinh ----
     
     def start(self) -> None:
         """Khoi tao Selenium WebDriver (Edge)."""
@@ -123,8 +121,7 @@ class BaseCrawler(ABC):
             logger.warning("Crawler is already running, skipping start().")
             return
 
-        # Xac dinh thu muc profile se dung TRUOC khi mo driver, de co the don
-        # rac tien trinh/lock con sot tu lan chay truoc (neu dung chung profile).
+        # Xac dinh profile truoc khi mo driver de don rac lan chay truoc
         self._resolve_profile_dir()
         self._cleanup_orphan_processes()
 
@@ -192,17 +189,14 @@ class BaseCrawler(ABC):
         self._is_running = False
         logger.info("Cleanup done. Crawler stoped safely.")
 
-    # ------------------------------------------------------------------ #
-    # Ho tro noi bo
-    # ------------------------------------------------------------------ #
+    # ---- Ho tro noi bo ----
     def _resolve_profile_dir(self) -> None:
         if self.user_data_dir:
             # Thu muc GOC: chi tao neu chua co, KHONG BAO GIO bi xoa boi crawler.
             root = Path(self.user_data_dir)
             root.mkdir(parents=True, exist_ok=True)
 
-            # Profile THAT SU nam trong 1 thu muc con do crawler tu quan ly ->
-            # day moi la thu muc co the bi xoa khi cleanup, thu muc goc luon an toan.
+            # Profile that su nam trong thu muc con, chi thu muc nay bi xoa
             profile_dir = root / self.profile_name
             profile_dir.mkdir(parents=True, exist_ok=True)
             self._profile_dir = str(profile_dir.resolve())

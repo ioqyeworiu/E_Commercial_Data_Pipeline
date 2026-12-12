@@ -1,26 +1,4 @@
--- =====================================================================================
--- raw_product_snapshot -> bronze_product_snapshot THEO NGÀY (luồng dữ liệu đúng hạn), SQL thuần ClickHouse.
---
--- Một lần chạy xử lý 1 ngày ingest D = toDate(ingested_at) (đúng 1 partition của raw), và chỉ lấy dòng:
---   * processed_at IS NULL           : chưa vào bronze,
---   * NOT bronze_is_late(...)        : KHÔNG đến muộn. Dòng muộn (ngày quan sát < D) do f_late_data xử lý riêng.
--- Nạp xong thì gán raw.processed_at = {processed_at} (cũng là bronze.ingested_at của các dòng đó).
---
--- Các bước:
---   0) thêm cột processed_at nếu chưa có ; tạo bảng stage 1 lần (giữ lâu dài, KHÔNG DROP)
---   1) chép các dòng cần xử lý vào stage -> tập dòng được chốt cố định, dòng tới trong lúc chạy không bị đánh dấu nhầm
---   2) stage -> bronze: cùng hàm chuẩn hoá và cùng ánh xạ cột với ../load_bronze_product_snapshot.sql,
---      loại trùng trong ngày bằng LIMIT 1 BY, bỏ key đã có trong bronze (chạy lại / Kafka gửi lại không nhân đôi)
---   3) gán processed_at trên raw cho đúng các dòng trong stage
---   4) kiểm tra đã xong (throwIf) rồi TRUNCATE stage. Lỗi giữa chừng thì stage giữ nguyên: chạy lại đúng ngày đó.
---
--- Tham số: run_date (Date), processed_at (DateTime, giờ Việt Nam). Cần chạy ../bronze_udf.sql trước.
--- Chạy từ gốc repo (Git Bash):
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> -d ecommercial_warehouse \
---       --param_run_date=2026-11-01 --param_processed_at='2026-12-01 10:00:00' --multiquery \
---       < src/python/ETL/b_bronze/sql/daily/load_bronze_product_snapshot_daily.sql
--- hoặc: bash src/python/ETL/f_late_data/run_late_data.sh bronze 2026-11-01
--- =====================================================================================
+-- raw sang bronze theo ngày, luồng đúng hạn (run_date, processed_at)
 
 -- 0) ---------------------------------------------------------------------------------
 ALTER TABLE raw_product_snapshot
@@ -31,7 +9,7 @@ ALTER TABLE raw_product_snapshot
 
 CREATE TABLE IF NOT EXISTS bronze_product_snapshot__day_stage AS raw_product_snapshot;
 
--- Stage chỉ được chứa dòng của run_date. Còn dòng ngày khác nghĩa là lần chạy ngày đó bị lỗi giữa chừng.
+-- Stage chỉ được chứa dòng của run_date
 SELECT throwIf(count() > 0,
     'bronze_product_snapshot__day_stage còn dòng của ngày ingest khác: chạy lại ngày đó trước')
 FROM bronze_product_snapshot__day_stage
@@ -56,11 +34,7 @@ WHERE toDate(ingested_at) = {run_date:Date}
   AND idempotency_key NOT IN (SELECT idempotency_key FROM bronze_product_snapshot__day_stage);
 
 
--- 2) ---------------------------------------------------------------------------------
--- Ánh xạ cột chép nguyên từ ../load_bronze_product_snapshot.sql. Sửa bên đó thì sửa cả ở đây
--- và ở f_late_data/02_load_late_to_bronze.sql.
--- Bỏ key đã có trong bronze: chỉ dò các key của stage, lọc thêm theo url_id (khóa chính của bronze).
--- Cùng key thì cùng url_id (url_id nằm trong idempotency_key), nên phép lọc này không bỏ sót.
+-- 2) stage sang bronze, bỏ key đã có trong bronze
 INSERT INTO bronze_product_snapshot (
     idempotency_key,
     url_id,
@@ -124,10 +98,7 @@ FROM (
 ) AS r;
 
 
--- 3) ---------------------------------------------------------------------------------
--- Lightweight UPDATE: chỉ ghi 1 patch part chứa các dòng được gán (khoảng 0,1 s). ALTER TABLE ... UPDATE
--- (mutation) phải viết lại mọi part của bảng, khoảng 0,3–0,45 s / part trên bind mount Windows, và càng chậm khi
--- raw có thêm partition. Cần setting enable_block_number_column / enable_block_offset_column (bước 0).
+-- 3) Lightweight UPDATE gán processed_at (nhanh hơn mutation)
 UPDATE raw_product_snapshot
     SET processed_at = {processed_at:DateTime('Asia/Ho_Chi_Minh')}
     WHERE toDate(ingested_at) = {run_date:Date}
@@ -136,8 +107,7 @@ UPDATE raw_product_snapshot
       AND idempotency_key IN (SELECT idempotency_key FROM bronze_product_snapshot__day_stage);
 
 
--- 4) ---------------------------------------------------------------------------------
--- a) mọi key trong stage đã có trong bronze
+-- 4) a) mọi key trong stage đã có trong bronze
 SELECT throwIf(count() > 0,
     'bronze_product_snapshot__day_stage: có key chưa vào bronze, giữ stage để chạy lại')
 FROM (SELECT DISTINCT lowerUTF8(idempotency_key) AS k FROM bronze_product_snapshot__day_stage)
@@ -159,7 +129,7 @@ WHERE toDate(ingested_at) = {run_date:Date}
   AND idempotency_key IN (SELECT idempotency_key FROM bronze_product_snapshot__day_stage)
 FORMAT Null;
 
--- Tóm tắt lần chạy. already_in_bronze = key đã có trong bronze từ trước (chạy lại, Kafka gửi lại, nạp toàn phần).
+-- Tóm tắt lần chạy
 SELECT
     'raw_product_snapshot' AS table_name,
     {run_date:Date} AS ingest_date,

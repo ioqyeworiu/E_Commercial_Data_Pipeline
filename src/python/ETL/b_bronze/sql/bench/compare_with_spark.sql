@@ -1,7 +1,4 @@
--- So bảng do loader SQL tạo (bronze_*__sqlbench) với bảng do job Spark tạo (bronze_*), không cần JOIN:
--- với mỗi cột, sum(cityHash64(idempotency_key, cột)) của 2 bảng phải bằng nhau.
--- content_hash giống docs/disk_usage/fingerprint.sql (Spark ngày 14-15/11: 9980225000634678051).
--- Mọi cột trừ ingested_at (thời điểm chạy).
+-- So bảng loader SQL với bảng Spark qua tổng hash từng cột
 
 WITH
     ['rows', 'keys', 'url_id', 'title', 'brand', 'brand_normalized', 'price', 'discount', 'sell_price', 'sold',

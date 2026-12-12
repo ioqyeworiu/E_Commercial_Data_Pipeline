@@ -1,13 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 03_init_clickhouse.sh - CHẠY TRÊN MANAGER sau khi 3 keeper + 3 clickhouse Running.
-# Tạo database Replicated (init/00_create_database.sql) qua clickhouse-1, rồi in
-# trạng thái replica trên cả 3 server. Dùng user/mật khẩu trong secrets/*.txt.
-#
-#   ./03_init_clickhouse.sh              # tạo DB + kiểm tra
-#   ./03_init_clickhouse.sh ddl          # tạo DB + chạy ddl raw->mart từ thư mục repo (xem biến DDL_DIR)
-# Biến: CLICKHOUSE_IMAGE (từ env/stack.env), DDL_DIR (mặc định ../../src/sql_script/clickhouse/ddl)
-# =============================================================================
+# Tạo database Replicated. Tham số ddl để chạy thêm DDL raw đến mart
 set -euo pipefail
 HERE="$(cd "$(dirname "${BASH_SOURCE[0]}")/.." && pwd)"
 set -a; . "${HERE}/env/stack.env"; set +a
@@ -26,8 +18,7 @@ echo "== tạo Replicated database trên clickhouse-1 =="
 ch clickhouse-1 --multiquery < "${HERE}/init/00_create_database.sql"
 
 if [ "${1:-}" = "ddl" ]; then
-  # Thứ tự: raw -> bronze -> silver -> gold -> mart. Chạy trên 1 replica, các replica còn lại tự nhận DDL.
-  # Các file DDL dùng tên bảng trần: cần --database. (UDF mart_price_band... nằm trong mart_ddl.sql -> lưu ở Keeper.)
+  # Chạy DDL theo thứ tự raw đến mart trên 1 replica
   for f in raw_ddl bronze_ddl silver_ddl gold_ddl mart_ddl; do
     echo "== ${f}.sql =="
     ch clickhouse-1 --database ecommercial_warehouse --multiquery < "${DDL_DIR}/${f}.sql"

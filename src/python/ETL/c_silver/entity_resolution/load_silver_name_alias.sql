@@ -1,75 +1,31 @@
--- =====================================================================================
--- ENTITY RESOLUTION CHO BRAND / SELLER BẰNG MINHASH LSH  ->  điền cột name_alias
--- =====================================================================================
--- Mục đích (TEACHER_NOTE 1.3): nguồn chỉ có tên brand/seller, cùng một thực thể có thể viết
--- nhiều kiểu (Samsung / SAMSUNG / Samsung Official / Samsnug / Samsung Store ...).
--- File này KHÔNG xóa và KHÔNG sửa bản ghi nào: chỉ điền cột name_alias của silver_brand và
--- silver_seller bằng "tên gần nhất" tìm được qua MinHash LSH. Mọi cột khác giữ nguyên.
---
--- Thuật toán (cho mỗi entity_type, trên tập tên distinct):
---   1. match_key : brand  -> brand_normalized có sẵn (Spark normalize_brand)
---                  seller -> er_match_key('seller', name): chữ thường, bỏ dấu, bỏ ký tự không phải chữ/số
---   2. shingle   : các 3-gram ký tự của '#' || match_key || '#'
---   3. MinHash   : K = 128 hàm băm, minhash_i = min(cityHash64(i, g)) trên mọi shingle g
---   4. LSH       : chia chữ ký thành b = 32 band x r = 4 hàng; hai tên là ứng viên nếu trùng
---                  ít nhất 1 band. Ngưỡng S-curve ~ (1/32)^(1/4) ~ 0.42,
---                  P(ứng viên | Jaccard s) = 1 - (1 - s^4)^32
---   5. Xác minh  : tính Jaccard CHÍNH XÁC trên tập shingle cho từng cặp ứng viên
---   6. Alias     : nn_name = tên KHÁC có Jaccard cao nhất (hòa -> nhiều sản phẩm hơn -> chữ cái).
---                  name_alias = nn_name nếu Jaccard >= tau (er_tau), ngược lại = chính tên đó.
---                  Tên cùng match_key có Jaccard = 1 nên luôn là alias của nhau.
---                  Brand vô danh ('', oem, nobrand, khongthuonghieu) không so khớp -> alias = chính nó.
---
--- Thứ tự chạy: SAU load_silver_brand.sql và load_silver_seller.sql. Chạy lại file này mỗi khi
--- nạp thêm silver_brand / silver_seller (dòng mới chèn vào có name_alias = '' cho tới lần chạy sau).
--- Idempotent: mỗi lần chạy dựng lại toàn bộ dataset 'pipeline'.
---
--- Chạy từ thư mục gốc repo (Git Bash):
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> \
---       -d ecommercial_warehouse --multiquery \
---       < src/python/ETL/c_silver/entity_resolution/load_silver_name_alias.sql
---
--- Đánh giá độ chính xác: eval_silver_name_alias.sql (cùng thư mục), báo cáo: NAME_ALIAS_REPORT.md
--- =====================================================================================
+-- Entity resolution brand / seller bằng MinHash LSH, chỉ điền name_alias
 
--- ClickHouse chỉ có ~3 GB RAM: seller có ~3,8 triệu cặp ứng viên -> cho phép spill ra đĩa sớm
+-- Cho spill ra đĩa sớm (ClickHouse chỉ ~3 GB RAM)
 SET max_bytes_before_external_group_by = 300000000;
 SET max_bytes_before_external_sort = 300000000;
 
 
--- -------------------------------------------------------------------------------------
--- 0) Migration: chỉ THÊM cột (silver_brand đã có sẵn name_alias trong silver_ddl.sql)
--- -------------------------------------------------------------------------------------
+-- ---- 0) Migration: chỉ thêm cột name_alias ----
 ALTER TABLE silver_brand  ADD COLUMN IF NOT EXISTS name_alias String AFTER brand_origin;
 ALTER TABLE silver_seller ADD COLUMN IF NOT EXISTS name_alias String AFTER name;
 
 
--- -------------------------------------------------------------------------------------
--- 1) UDF dùng chung (eval_silver_name_alias.sql dùng lại, không chép logic)
--- -------------------------------------------------------------------------------------
--- Ngưỡng Jaccard để nhận alias, chọn theo kết quả đánh giá (xem NAME_ALIAS_REPORT.md, mục 5):
---   brand  0.6 : cặp brand khác nhau giống nhất chỉ có J = 0.571 -> 0 gộp sai trên pipeline
---   seller 0.9 : seller synthetic khác nhau tới J = 0.857 (cùng tiền tố 'nhà sách', 'official store'...)
---                -> dưới 0.9 là gộp sai hàng loạt. Với tên seller thật, 0.6 cho F1 ~0.96: nên chỉnh
---                lại khi có dữ liệu crawl thật.
+-- ---- 1) UDF dùng chung ---- ngưỡng Jaccard: brand 0.6, seller 0.9
 CREATE OR REPLACE FUNCTION er_tau AS (etype) ->
     multiIf(etype = 'brand', 0.6, etype = 'seller', 0.9, 1.0);
 
--- chữ thường + bỏ dấu tiếng Việt / Latin (NFD rồi xóa dấu tổ hợp; 'đ' không tách được nên đổi tay)
+-- Chữ thường + bỏ dấu tiếng Việt / Latin
 CREATE OR REPLACE FUNCTION er_unaccent AS (s) ->
     replaceAll(replaceRegexpAll(normalizeUTF8NFD(lowerUTF8(s)), '\\p{M}', ''), 'đ', 'd');
 
--- Hậu tố không thuộc tên brand, giống _BRAND_NOISE_PATTERN của Spark normalize_brand.
--- re2 của ClickHouse không nhận '\b' như Java nên dùng nhóm biên tường minh; chạy 2 lần
--- vì nhóm biên "ăn" mất ký tự ngăn cách khi hai từ nhiễu đứng liền nhau.
+-- Bỏ hậu tố nhiễu của brand, chạy 2 lần
 CREATE OR REPLACE FUNCTION er_strip_brand_noise AS (s) ->
     replaceRegexpAll(
         replaceRegexpAll(s,
             '(^|[^\\p{L}\\p{N}_])(?:official stores|flagship store|official|offical|chinh hang)([^\\p{L}\\p{N}_]|$)', ' '),
         '(^|[^\\p{L}\\p{N}_])(?:official stores|flagship store|official|offical|chinh hang)([^\\p{L}\\p{N}_]|$)', ' ');
 
--- Khóa so khớp. brand: bản SQL của normalize_brand (chỉ dùng cho benchmark, pipeline dùng
--- brand_normalized có sẵn); seller: không bỏ 'shop/store/official' vì đó là một phần tên seller.
+-- Khóa so khớp theo loại (brand hoặc seller)
 CREATE OR REPLACE FUNCTION er_match_key AS (etype, s) ->
     replaceRegexpAll(
         if(etype = 'brand',
@@ -77,11 +33,11 @@ CREATE OR REPLACE FUNCTION er_match_key AS (etype, s) ->
            er_unaccent(s)),
         '[^\\p{L}\\p{N}]', '');
 
--- Không so khớp mờ: khóa rỗng và brand vô danh (OEM / No Brand không phải một thương hiệu)
+-- Không so khớp mờ khóa rỗng và brand vô danh
 CREATE OR REPLACE FUNCTION er_skip_match AS (etype, k) ->
     k = '' OR (etype = 'brand' AND k IN ('oem', 'nobrand', 'khongthuonghieu', 'noname', 'unbranded'));
 
--- 3-gram ký tự (đếm theo code point UTF-8), '#' đánh dấu đầu/cuối để tên ngắn vẫn có shingle
+-- 3-gram ký tự, dấu # đánh dấu đầu và cuối
 CREATE OR REPLACE FUNCTION er_shingles AS (k) ->
     arrayDistinct(ngrams(concat('#', k, '#'), 3));
 
@@ -89,7 +45,7 @@ CREATE OR REPLACE FUNCTION er_shingles AS (k) ->
 CREATE OR REPLACE FUNCTION er_minhash AS (sh) ->
     arrayMap(i -> arrayMin(arrayMap(g -> cityHash64(i, g), sh)), range(128));
 
--- LSH: 32 band x 4 hàng; chỉ số band nằm trong hash nên bucket của các band khác nhau không lẫn
+-- LSH: 32 band x 4 hàng
 CREATE OR REPLACE FUNCTION er_lsh_bands AS (sig) ->
     arrayMap(j -> cityHash64(j, arraySlice(sig, j * 4 + 1, 4)), range(32));
 
@@ -102,14 +58,12 @@ CREATE OR REPLACE FUNCTION er_jaccard AS (a, b) ->
 CREATE OR REPLACE FUNCTION er_minhash_sim AS (sa, sb) ->
     arrayCount((x, y) -> x = y, sa, sb) / length(sa);
 
--- Cách gán alias: skip | self (không có tên nào đủ gần) | exact_key (cùng match_key) | minhash
+-- Cách gán alias: skip, self, exact_key, minhash
 CREATE OR REPLACE FUNCTION er_alias_method AS (skip, nn_name, nn_key, key, nn_j, tau) ->
     multiIf(skip, 'skip', nn_name = '' OR nn_j < tau, 'self', nn_key = key, 'exact_key', 'minhash');
 
 
--- -------------------------------------------------------------------------------------
--- 2) Bảng phụ. dataset = 'pipeline' (dữ liệu silver thật) | 'benchmark' (do file eval tạo)
--- -------------------------------------------------------------------------------------
+-- ---- 2) Bảng phụ, dataset pipeline hoặc benchmark ----
 CREATE TABLE IF NOT EXISTS silver_er_input (
     dataset String,                          -- 'pipeline' | 'benchmark'
     entity_type LowCardinality(String),      -- 'brand' | 'seller'
@@ -154,12 +108,7 @@ CREATE TABLE IF NOT EXISTS silver_name_alias_join (
 ENGINE = Join(ANY, LEFT, entity_type, name);
 
 
--- -------------------------------------------------------------------------------------
--- 3) View có tham số: nearest neighbor qua MinHash LSH cho một dataset
---    SELECT * FROM silver_er_nearest(ds = 'pipeline')
---    (DROP + CREATE thay vì CREATE OR REPLACE: thay view đang có cần renameat2(), không chạy được
---     trên bind mount Windows -- cùng lỗi với EXCHANGE TABLES)
--- -------------------------------------------------------------------------------------
+-- ---- 3) View có tham số: nearest neighbor qua MinHash LSH ----
 DROP VIEW IF EXISTS silver_er_nearest;
 
 CREATE VIEW silver_er_nearest AS
@@ -180,7 +129,7 @@ WITH
         SELECT entity_type, id, arrayJoin(er_lsh_bands(mh)) AS bk
         FROM sig
     ),
-    -- cặp ứng viên (a < b) trùng ít nhất 1 bucket; dùng id UInt64 thay vì chuỗi cho nhẹ RAM
+    -- Cặp ứng viên trùng ít nhất 1 bucket, dùng id UInt64 cho nhẹ RAM
     cand AS (
         SELECT a.id AS id_a, b.id AS id_b
         FROM bucket AS a
@@ -222,10 +171,7 @@ FROM nodes AS n
 LEFT JOIN nn ON nn.id = n.id;
 
 
--- -------------------------------------------------------------------------------------
--- 4) Đầu vào dataset 'pipeline': tên distinct trong silver_brand / silver_seller
---    n_products đếm từ silver_snapshot (một tên có thể có nhiều SK theo origin / rating)
--- -------------------------------------------------------------------------------------
+-- ---- 4) Đầu vào dataset pipeline ----
 ALTER TABLE silver_er_input DROP PARTITION 'pipeline';
 
 INSERT INTO silver_er_input (dataset, entity_type, name, match_key, n_products)
@@ -249,9 +195,7 @@ LEFT JOIN (
 ) AS p ON p.name = d.name;
 
 
--- -------------------------------------------------------------------------------------
--- 5) Tính nearest neighbor + áp ngưỡng -> silver_name_alias (bảng audit)
--- -------------------------------------------------------------------------------------
+-- ---- 5) Nearest neighbor + ngưỡng vào silver_name_alias ----
 ALTER TABLE silver_name_alias DROP PARTITION 'pipeline';
 
 INSERT INTO silver_name_alias (dataset, entity_type, name, match_key, n_products, nn_name, nn_match_key,
@@ -265,10 +209,7 @@ SELECT
 FROM silver_er_nearest(ds = 'pipeline');
 
 
--- -------------------------------------------------------------------------------------
--- 6) Ghi name_alias vào silver_brand / silver_seller. Mutation chỉ ghi lại cột name_alias.
---    joinGet phải có tên database vì mutation chạy nền không có default database.
--- -------------------------------------------------------------------------------------
+-- ---- 6) Ghi name_alias vào silver_brand / silver_seller ----
 TRUNCATE TABLE silver_name_alias_join;
 
 INSERT INTO silver_name_alias_join (entity_type, name, name_alias)
@@ -287,9 +228,7 @@ ALTER TABLE silver_seller
 SETTINGS mutations_sync = 2;
 
 
--- -------------------------------------------------------------------------------------
--- 7) Tóm tắt
--- -------------------------------------------------------------------------------------
+-- ---- 7) Tóm tắt ----
 SELECT
     entity_type,
     count()                              AS names,

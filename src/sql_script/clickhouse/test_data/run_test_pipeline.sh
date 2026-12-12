@@ -1,23 +1,5 @@
 #!/usr/bin/env bash
-# =====================================================================================
-# Chạy thử pipeline raw -> bronze -> silver -> gold với bộ dữ liệu test ~10 triệu dòng.
-# Chạy từ Git Bash (Windows) hoặc Linux ; cần các container clickhouse_server, spark_master, spark_worker_1.
-#
-#   bash src/sql_script/clickhouse/test_data/run_test_pipeline.sh all       # generate bronze silver gold mart check
-#   bash src/sql_script/clickhouse/test_data/run_test_pipeline.sh silver gold check   # chạy từng bước
-#   bash src/sql_script/clickhouse/test_data/run_test_pipeline.sh mart check          # chỉ dựng lại data mart
-#   bash src/sql_script/clickhouse/test_data/run_test_pipeline.sh cleanup   # xóa dữ liệu test rồi dựng lại bronze -> mart
-#
-# Bước: generate | bronze | silver | gold | mart | check | cleanup | all
-#
-# - Tầng raw KHÔNG BAO GIỜ bị TRUNCATE (giữ dữ liệu crawl thật).
-# - bronze / silver / gold là dữ liệu dẫn xuất: bị TRUNCATE rồi dựng lại toàn bộ từ raw, vì job bronze và
-#   load_silver_product_snapshot.sql đang append toàn bộ -> chạy lại mà không truncate sẽ nhân đôi.
-# - mart không cần TRUNCATE: mỗi loader e_mart tự dựng bảng stage rồi REPLACE PARTITION thay toàn bộ dữ liệu.
-# - Job Spark bronze chạy đúng bản đã deploy trong spark_master (/opt/spark/work-dir/spark_job/...).
-#
-# Biến môi trường: CLICKHOUSE_USER, CLICKHOUSE_PASSWORD, CLICKHOUSE_DB, LOG_DIR
-# =====================================================================================
+# Chạy thử pipeline với bộ test ~10 triệu dòng: run_test_pipeline.sh all
 set -euo pipefail
 export MSYS_NO_PATHCONV=1          # Git Bash: không đổi /opt/... thành đường dẫn Windows
 
@@ -27,7 +9,7 @@ TEST="$ROOT/src/sql_script/clickhouse/test_data"
 SILVER="$ROOT/src/python/ETL/c_silver"
 GOLD="$ROOT/src/python/ETL/d_gold"
 MART="$ROOT/src/python/ETL/e_mart"
-# Đường dẫn TRONG container spark_master (bản deploy), khác với thư mục local src/python/ETL/b_bronze
+# Đường dẫn trong container spark_master, không phải local
 BRONZE_DIR=/opt/spark/work-dir/spark_job/ETL/b_bronze
 
 CH_USER="${CLICKHOUSE_USER:-clickhouse}"
@@ -40,8 +22,7 @@ mkdir -p "$LOG_DIR"
 chq() {   # 1 câu lệnh
     docker exec clickhouse_server clickhouse-client --user="$CH_USER" --password="$CH_PASSWORD" -d "$CH_DB" -q "$1"
 }
-# ClickHouse chỉ có ~2,7 GB RAM: với 10 triệu dòng, các loader silver (window rank() trên toàn bộ bronze)
-# bị "memory limit exceeded" nếu không ép spill ra đĩa sớm. 300 MB đã đủ để load_silver_category chạy (26s).
+# Spill ra đĩa sớm (ClickHouse chỉ ~2,7 GB RAM)
 CH_SPILL_BYTES="${CH_SPILL_BYTES:-300000000}"
 chf() {   # chạy cả file SQL (nhiều câu lệnh)
     echo "    $(basename "$1")"

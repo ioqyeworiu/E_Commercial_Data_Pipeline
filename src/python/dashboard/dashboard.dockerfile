@@ -1,7 +1,4 @@
-# Dashboard Streamlit đọc data mart ClickHouse.
-# Build context = src/python/dashboard (nhỏ, không kéo docker_mount/ vào).
-# Code (/app) và SQL (/sql) được mount read-only từ docker-compose.yml, nên sửa code / SQL không cần rebuild ;
-# COPY bên dưới chỉ để image vẫn chạy được khi không mount.
+# Dashboard Streamlit, code và SQL được mount read-only
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

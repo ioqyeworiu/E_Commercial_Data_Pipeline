@@ -8,16 +8,7 @@ CLICKHOUSE_BRONZE_TABLE = "bronze_product_snapshot__sparkbench"
 CLICKHOUSE_USER = "clickhouse"
 CLICKHOUSE_PASSWORD = "123456"
 
-# Loại trùng theo idempotency_key NGAY TRONG ClickHouse, thay cho .dropDuplicates() của Spark.
-# Vì sao: idempotency_key gần như duy nhất (10,05 triệu dòng -> 10 triệu), nên dropDuplicates phải
-# giữ gần như toàn bộ dữ liệu trong bảng hash. Executor 500m chỉ có ~110 MiB bộ nhớ thực thi
-# -> spill ~16,6 GB xuống /tmp của worker mỗi lần chạy (ghi vào docker_data.vhdx, xoá rồi cũng không co).
-# Cách làm: chỉ dò các key bị trùng bằng hash 64-bit (bảng hash ~300 MB, không cần dòng đầy đủ).
-#   - Nhánh 1: dòng có hash xuất hiện đúng 1 lần -> key chắc chắn duy nhất -> đi thẳng, không gom.
-#   - Nhánh 2: dòng có hash xuất hiện >1 lần (~50k key) -> GROUP BY theo idempotency_key thật, giữ 1 dòng.
-# Hai key khác nhau mà trùng hash chỉ bị đẩy sang nhánh 2 và vẫn ra 2 dòng riêng -> kết quả luôn đúng.
-# Ngữ nghĩa giống dropDuplicates(["idempotency_key"]): mỗi key giữ 1 dòng bất kỳ (các bản trùng là
-# cùng một message Kafka gửi lại nên giống hệt nhau). Spark không còn shuffle -> không spill.
+# Dedup idempotency_key trong ClickHouse, không dùng dropDuplicates
 _RAW_COLS = [
     "url_id", "observed_at", "title", "brand", "price", "discount", "sell_price", "sold",
     "product_rate", "product_rate_cnt", "category_tree", "brand_origin", "made_in", "warranty",

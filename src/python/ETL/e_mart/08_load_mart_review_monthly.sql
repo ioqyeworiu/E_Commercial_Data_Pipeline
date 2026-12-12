@@ -1,7 +1,4 @@
--- M8. 1 dòng / tháng viết review (ước tính) / category / nhóm thâm niên reviewer. Không phụ thuộc mart khác.
--- Nguồn: F4, gold_dim_reviewer (tenure_band), gold_dim_category.
--- reviewed_at_est chỉ chính xác theo năm/tháng (nguồn ghi "4 năm trước") nên grain thời gian là THÁNG.
--- Review chưa gắn được sản phẩm (category_key = '') có category_level_1 = 'unknown'.
+-- M8. 1 dòng / tháng / category / nhóm thâm niên reviewer
 DROP TABLE IF EXISTS mart_review_monthly__stage;
 CREATE TABLE mart_review_monthly__stage AS mart_review_monthly;
 

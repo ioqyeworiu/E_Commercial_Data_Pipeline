@@ -82,7 +82,7 @@ def filter_bar(*, dates: bool = True, category: bool = True, note: str | None = 
         if dates:
             cols[0].segmented_control("Khoảng thời gian", list(PRESETS), key="f_preset", on_change=_on_preset,
                                       persist_state="session")
-            # value=[]: chế độ khoảng ngày, giá trị thật nằm ở session_state (preset ghi vào đó)
+            # value=[]: chế độ khoảng ngày, giá trị ở session_state
             cols[1].date_input("Từ ngày – đến ngày", value=[], key="f_dates", min_value=d_min, max_value=d_max,
                                format="DD/MM/YYYY", on_change=_on_dates, persist_state="session")
             i = 2
@@ -110,9 +110,7 @@ def filter_bar(*, dates: bool = True, category: bool = True, note: str | None = 
     return flt
 
 
-# ---------------------------------------------------------------------------------------------------
-# Drill-down / drill-through
-# ---------------------------------------------------------------------------------------------------
+# ---- Drill-down / drill-through ----
 def drill_category(table_key: str, names: list[str]) -> None:
     """Callback của bảng: chọn 1 dòng danh mục cấp 1 -> lọc theo danh mục đó."""
     rows = ss[table_key].selection.rows

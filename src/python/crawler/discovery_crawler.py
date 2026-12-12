@@ -160,7 +160,7 @@ def consumer_write_db(engine, db_queue: queue.Queue, worker_id: int):
         batch.append(item)
         db_queue.task_done()
 
-        # sau đó rút thêm không chờ, cho tới khi đủ BATCH_SIZE hoặc hết hàng đang có sẵn
+        # Rồi rút thêm không chờ tới khi đủ BATCH_SIZE hoặc hết hàng
         while len(batch) < BATCH_SIZE:
             try:
                 item = db_queue.get_nowait()

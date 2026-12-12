@@ -1,6 +1,4 @@
-# Cấu hình M (thử nghiệm RAM): 1 worker, container 3 GB, worker cho executor tối đa 2560m (executor 2g + 384m overhead).
-# Áp: docker compose -f docker-compose.yml -f src/python/ETL/b_bronze/spark_bench/compose.1w-3g.yml up -d --no-deps spark_worker_1
-# Trả lại: docker compose up -d --no-deps spark_worker_1   (cấu hình gốc 1g)
+# Cấu hình M: 1 worker, container 3 GB (thử nghiệm RAM)
 services:
   spark_worker_1:
     mem_limit: 3g

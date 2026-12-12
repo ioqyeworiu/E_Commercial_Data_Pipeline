@@ -1,0 +1,4 @@
+# Kết quả từng lượt thử (log, tar.gz): giữ trên máy, không commit
+*
+!.gitignore
+!.gitkeep

@@ -16,8 +16,7 @@ import plotly.graph_objects as go
 import plotly.io as pio
 import streamlit as st
 
-# Inter (font giao diện hiện đại, đủ dấu tiếng Việt) được nạp từ Google Fonts qua .streamlit/config.toml ;
-# không có mạng thì trình duyệt dùng font hệ thống phía sau.
+# Inter nạp từ Google Fonts, không có mạng thì dùng font hệ thống
 FONT_FAMILY = '"Inter", system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif'
 
 
@@ -45,12 +44,11 @@ class Tokens:
     red_seq: tuple[str, ...]    # nhánh đỏ của diverging, yếu -> mạnh
 
 
-# Bước 250 -> 700 của ramp xanh (bước nhạt nhất vẫn >= 2:1 với nền sáng, theo quy tắc ordinal)
+# Bước 250 đến 700 của ramp xanh
 _BLUE_LIGHT = ("#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281", "#0d366b")
 _BLUE_DARK = ("#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab")
 
-# Light: trắng hiện đại nhưng dịu mắt. Nền trang trắng ngà trung tính #f9fafb (bớt chói hơn #ffffff trên diện
-# rộng), card trắng ; chữ xám rất đậm #1f2937 (14,7:1) thay cho đen tuyền ; lưới / viền xám lạnh rất nhạt.
+# Light: nền #f9fafb, card trắng, chữ #1f2937
 LIGHT = Tokens(
     mode="light",
     surface="#ffffff",
@@ -93,7 +91,7 @@ DARK = Tokens(
     shadow="none",
     shadow_hover="none",
     series=("#3987e5", "#d95926", "#199e70", "#c98500", "#d55181", "#0ca30c", "#9085e9", "#e66767"),
-    seq=_BLUE_DARK[::-1],   # trên nền tối: "nhiều" = sáng hơn (bước tối nhất = 550, không tối hơn 600)
+    seq=_BLUE_DARK[::-1],   # nền tối: nhiều = sáng hơn
     red_seq=("#7a2222", "#a83030", "#d04545", "#e66767", "#f09a9a"),
 )
 
@@ -105,7 +103,7 @@ STATUS = {
     "critical": "#d03b3b",
 }
 
-# Verdict khuyến mãi trong ngày sale (mart_sale_event_product.discount_verdict)
+# Verdict khuyến mãi trong ngày sale
 VERDICT_ORDER = ["giảm thật", "giảm danh nghĩa", "giảm giá ảo", "không giảm", "không đủ dữ liệu"]
 
 
@@ -119,11 +117,7 @@ def verdict_colors(t: Tokens) -> dict[str, str]:
     }
 
 
-# ---------------------------------------------------------------------------------------------------
-# Màu theo ý nghĩa (bảng "ý nghĩa màu" trong README, mục Quy ước trình bày):
-#   xanh slot 1 = đối tượng được nhấn / chiều tăng-tốt ; xám neutral = bối cảnh ; sale = ngày sale ;
-#   đỏ = chiều giảm-xấu ; status = kết luận tốt / cần lưu ý / nghiêm trọng (luôn kèm nhãn).
-# ---------------------------------------------------------------------------------------------------
+# ---- Màu theo ý nghĩa (xem README, mục Quy ước trình bày) ----
 def neg(t: Tokens | None = None) -> str:
     """Đỏ của chiều "xấu" (tăng giá, tăng trưởng âm, review tiêu cực)."""
     return (t or tokens()).red_seq[2]
@@ -144,7 +138,7 @@ def rgba(hex_color: str, alpha: float) -> str:
     return f"rgba({r},{g},{b},{alpha})"
 
 
-# Nhóm của ma trận brand [2.5] (giá trị cột quadrant trong SQL, chữ thường) -> màu theo ý nghĩa
+# Màu theo nhóm của ma trận brand [2.5]
 def quadrant_colors(t: Tokens | None = None) -> dict[str, str]:
     t = t or tokens()
     return {
@@ -227,7 +221,7 @@ def _template(t: Tokens) -> go.layout.Template:
         hovermode="closest",
         uniformtext=dict(minsize=10, mode="hide"),
     )
-    # Khe 1px màu nền giữa các khối (stacked segment, cột liền nhau) thay cho viền
+    # Khe 1px màu nền giữa các khối thay cho viền
     tpl.data.bar = [go.Bar(marker=dict(line=dict(color=t.surface, width=1)))]
     tpl.data.scatter = [go.Scatter(line=dict(width=2), marker=dict(size=8, line=dict(color=t.surface, width=2)))]
     tpl.data.treemap = [go.Treemap(marker=dict(line=dict(color=t.surface, width=2)))]
@@ -242,10 +236,7 @@ def template_name() -> str:
     return "ecom_dark" if current_mode() == "dark" else "ecom_light"
 
 
-# ---------------------------------------------------------------------------------------------------
-# Màu cố định theo thực thể (danh mục cấp 1): cùng một danh mục giữ cùng một màu trên mọi biểu đồ.
-# Thứ tự slot = thứ hạng doanh thu toàn kỳ (tính một lần trong queries.category_options()).
-# ---------------------------------------------------------------------------------------------------
+# ---- Màu cố định theo danh mục cấp 1 (theo hạng doanh thu) ----
 OTHER_LABEL = "khác"
 
 

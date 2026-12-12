@@ -1,14 +1,4 @@
--- =====================================================================================
--- f_late_data / 04: kiểm tra đã xử lý xong, ghi late_data_log, rồi TRUNCATE bảng tạm late_raw_*.
---
--- "Xử lý xong" = (a) mọi key trong bảng tạm đã có trong bronze
---              + (b) không còn dòng raw nào của các key đó (partition run_date) mà processed_at IS NULL.
--- Một trong hai kiểm tra không đạt -> throwIf dừng file: KHÔNG ghi log, KHÔNG TRUNCATE.
--- Bảng tạm giữ nguyên để chạy lại 02 -> 04 (hoặc cả ngày đó) sau khi sửa lỗi.
--- Bảng tạm chỉ bị TRUNCATE, không DROP: nó nằm chờ đợt dữ liệu muộn tiếp theo.
---
--- Tham số: run_date (Date), processed_at (DateTime, giờ Việt Nam; cùng giá trị đã dùng ở 02, 03)
--- =====================================================================================
+-- 04: kiểm tra xong, ghi late_data_log, rồi TRUNCATE bảng tạm
 
 -- ---------------------------------------------------------------- kiểm tra
 SELECT throwIf(count() > 0,
@@ -52,9 +42,7 @@ WHERE toDate(ingested_at) = {run_date:Date}
 FORMAT Null;
 
 
--- ---------------------------------------------------------------- ghi log (1 dòng / bảng / ngày quan sát)
--- inserted_keys: key có trong bronze với ingested_at = processed_at của lần này (02 vừa ghi).
--- already_in_bronze: phần còn lại, tức key đã có trong bronze từ trước.
+-- ---- ghi log ---- inserted_keys và already_in_bronze
 INSERT INTO late_data_log (
     table_name, ingest_date, observed_date, late_days, late_rows, late_keys,
     inserted_keys, already_in_bronze, min_late_seconds, max_late_seconds, processed_at

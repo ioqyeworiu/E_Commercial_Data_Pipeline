@@ -39,9 +39,7 @@ services:
       - ./metrics:/app/metrics
     restart: unless-stopped
 
-  # Crawler v2 gọi thẳng JSON API -> topic data_crawled_v2.
-  # Có profile "v2" nên `up` cả file sẽ KHÔNG tự chạy service này; chạy riêng bằng:
-  #   docker compose -f crawler-docker-compose.yml --profile v2 up -d --build api-crawler-1
+  # Crawler v2 (JSON API), profile v2: phải chạy riêng service này
   api-crawler-1:
     build:
       context: .
@@ -60,10 +58,7 @@ services:
       - postgresql-net
     restart: unless-stopped
 
-  # 2 crawler v2 tách riêng: sản phẩm (dùng crawl_state) và review (dùng review_crawl_state).
-  # Profile "v2-split" để không tự chạy khi `up` cả file. Chạy bằng (PHẢI ghi tên service,
-  # nếu không compose sẽ bật luôn các crawler Selenium không có profile):
-  #   docker compose -f crawler-docker-compose.yml --profile v2-split up -d --build api-product-crawler-1 api-review-crawler-1
+  # 2 crawler v2 tách riêng, profile v2-split: up phải ghi tên service
   api-product-crawler-1:
     build:
       context: .

@@ -6,7 +6,7 @@ ENV DEBIAN_FRONTEND=noninteractive \
     PYTHONDONTWRITEBYTECODE=1 \
     TZ=Asia/Ho_Chi_Minh
 
-# 1) Microsoft Edge (stable) + tini (dọn zombie process của msedge) + tzdata (cho ZoneInfo)
+# 1) Microsoft Edge + tini (dọn zombie msedge) + tzdata
 RUN apt-get update \
  && apt-get install -y --no-install-recommends \
       ca-certificates curl gnupg unzip tini tzdata fonts-liberation \

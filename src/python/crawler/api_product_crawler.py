@@ -109,9 +109,7 @@ class FetchLog:
         self.status[name] = "cache"
 
 
-# --------------------------------------------------------------------------- #
-# Map response API -> thực thể
-# --------------------------------------------------------------------------- #
+# ---- Map response API -> thực thể ----
 def build_product(p: dict, spid, seller_id, leaf_category_id) -> dict:
     stock = p.get("stock_item") or {}
     inventory = p.get("inventory") or {}
@@ -384,7 +382,7 @@ def build_promotions(p: dict, coupon: dict | None, delivery: dict | None, bundle
             }
             for b in (bundle or {}).get("data") or []
         ],
-        # Tiki chỉ trả ước tính giao hàng khi biết địa chỉ người xem; không có địa chỉ -> type "ask_location"
+        # Không có địa chỉ người xem thì Tiki trả type ask_location
         "delivery": {
             "type": delivery.get("type"),
             "title": delivery.get("title"),
@@ -396,9 +394,7 @@ def build_promotions(p: dict, coupon: dict | None, delivery: dict | None, bundle
     }
 
 
-# --------------------------------------------------------------------------- #
-# Crawler
-# --------------------------------------------------------------------------- #
+# ---- Crawler ----
 class ApiProductCrawler(ApiCrawlerBase):
 
     def _seller(self, log: FetchLog, seller_id, base: dict) -> dict:
@@ -598,9 +594,7 @@ class ApiProductCrawler(ApiCrawlerBase):
         self.write_metric(metric_row)
 
 
-# --------------------------------------------------------------------------- #
-# Entry point
-# --------------------------------------------------------------------------- #
+# ---- Entry point ----
 def run_test(urls, out_path):
     sink = MemorySink()
     crawler = ApiProductCrawler(sink=sink)

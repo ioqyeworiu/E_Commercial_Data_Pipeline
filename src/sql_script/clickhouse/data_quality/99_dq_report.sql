@@ -1,13 +1,4 @@
--- =====================================================================================
--- BÁO CÁO CHẤT LƯỢNG DỮ LIỆU - đọc dq_check_result, mặc định lần chạy mới nhất.
--- Cùng 1 file cho 2 dạng đầu ra, chọn bằng --format của clickhouse-client:
---   --format=PrettyCompactMonoBlock  -> báo cáo chữ cho terminal (<run_id>_report.txt)
---   --format=Markdown                -> báo cáo Markdown (<run_id>_report.md)
--- Vì vậy các truy vấn số liệu KHÔNG ghi FORMAT ; chỉ dòng tiêu đề ghi FORMAT TSVRaw (in nguyên văn).
--- Chạy: bash run_dq.sh report   (tự xuất cả .txt, .md và .csv)
--- Chạy tay: clickhouse-client ... --format=Markdown --multiquery < 99_dq_report.sql > report.md
--- Muốn xem 1 lần chạy cũ: thay biểu thức rid ở các truy vấn bên dưới bằng 'run_id cần xem'.
--- =====================================================================================
+-- Báo cáo DQ lần chạy mới nhất, dạng chữ hoặc Markdown theo --format
 
 WITH (SELECT argMax(run_id, run_at) FROM dq_check_result) AS rid
 SELECT concat(
@@ -26,7 +17,7 @@ FORMAT TSVRaw;
 SELECT '\n## 1. Lần chạy\n' FORMAT TSVRaw;
 WITH (SELECT argMax(run_id, run_at) FROM dq_check_result) AS rid
 SELECT
-    rid AS `lần chạy`,            -- KHÔNG đặt alias là run_id: alias sẽ che cột run_id, WHERE run_id = rid thành luôn đúng
+    rid AS `lần chạy`,            -- Không đặt alias là run_id (che cột run_id)
     min(run_at) AS `bắt đầu`,
     max(run_at) AS `kết thúc`,
     count() AS `số check`,
@@ -124,7 +115,7 @@ FROM (SELECT * FROM dq_check_result WHERE run_id = rid) AS cur
 INNER JOIN (SELECT * FROM dq_check_result WHERE run_id = prev_rid) AS prev
     ON prev.layer = cur.layer AND prev.table_name = cur.table_name AND prev.check_id = cur.check_id
    AND prev.column_name = cur.column_name AND prev.scope = cur.scope
-   AND prev.check_name = cur.check_name   -- B05 có 2 check cùng cột brand_normalized ; thiếu điều kiện này sẽ nối chéo
+   AND prev.check_name = cur.check_name   -- B05 có 2 check cùng cột
 WHERE prev.status != cur.status
 ORDER BY indexOf(['raw', 'bronze', 'silver', 'gold', 'cross'], `tầng`), `bảng`, check_id;
 

@@ -1,44 +1,8 @@
--- =====================================================================================
--- DATA MART LAYER: bảng phục vụ dashboard, dựng từ lớp gold
---
--- Loader nằm ở src/python/ETL/e_mart/, chạy theo thứ tự số trong tên file:
---   01  mart_kpi_daily              (đọc trước tiên: các mart khác lấy cờ is_reliable_day từ đây)
---   02  mart_category_daily
---   03  mart_brand_daily
---   04  mart_seller_daily
---   05  mart_price_discount_daily
---   06  mart_product_scorecard      (cần 01 để biết ngày chốt số liệu as_of_date)
---   07  mart_sale_event_product
---   08  mart_review_monthly
---
--- Cách nạp: mỗi loader dựng bảng tạm <mart>__stage (CREATE TABLE ... AS <mart>), INSERT toàn bộ, rồi
--- ALTER TABLE <mart> REPLACE PARTITION tuple() FROM <mart>__stage, rồi DROP bảng tạm.
---   - Mart không có PARTITION BY nên cả bảng là một partition tuple(): REPLACE PARTITION thay
---     toàn bộ dữ liệu trong một thao tác nguyên tử.
---   - Không dùng EXCHANGE TABLES: thư mục data của ClickHouse là bind mount trên Windows,
---     không hỗ trợ renameat2() nên EXCHANGE báo UNSUPPORTED_METHOD.
---   - Chạy lại bao nhiêu lần cũng ra cùng kết quả, không nhân đôi.
---   - Dashboard không bao giờ thấy bảng rỗng hoặc dữ liệu nửa cũ nửa mới.
---   - Vì vậy mart dùng MergeTree thường và truy vấn dashboard KHÔNG cần FINAL.
---   - Đừng thêm PARTITION BY cho mart: REPLACE PARTITION tuple() sẽ không còn thay được cả bảng.
---
--- Quy ước cột:
---   - Lưu THÀNH PHẦN CỘNG ĐƯỢC (sum, count) thay vì tỉ lệ, để dashboard gộp lên cấp cao hơn
---     (category cấp 2 -> cấp 1, ngày -> tháng) mà vẫn đúng. Ví dụ giá TB = sell_price_sum / priced_products,
---     rating TB = rating_sum / rated_products, % giảm TB = discount_pct_sum / products_observed.
---   - products_observed, products_selling... cộng được theo category/brand/seller TRONG CÙNG MỘT NGÀY
---     (mỗi sản phẩm thuộc đúng 1 category, 1 brand, 1 seller ở F2). Cộng theo ngày thì ra "sản phẩm-ngày".
---   - active_brands, active_sellers là uniqExact: KHÔNG cộng được theo bất kỳ chiều nào.
---   - is_reliable_day = false ở ngày crawl chưa đủ (ngày đầu/cuối kỳ crawl, ngày đầu tiên chưa có mốc
---     để tính units_sold_est). Truy vấn dashboard lọc is_reliable_day để số theo ngày không bị kéo thấp.
--- =====================================================================================
+-- DATA MART LAYER: nạp bằng stage + REPLACE PARTITION, không FINAL
 
 
 
--- ---------------------------------------------------------------- HÀM DÙNG CHUNG
--- Một định nghĩa phân khúc cho mọi mart (M5, M6, M7) để các dashboard khớp nhau.
--- SQL UDF của ClickHouse là đối tượng toàn server (không thuộc database nào).
--- Tiền tố số ở nhãn ('1. ', '2. '...) để ORDER BY theo chữ cũng ra đúng thứ tự.
+-- ---- HÀM DÙNG CHUNG ---- phân khúc giá / giảm giá cho M5, M6, M7
 
 CREATE OR REPLACE FUNCTION mart_price_band AS (p) -> multiIf(
     p = 0, '0. không rõ giá',
@@ -72,7 +36,7 @@ CREATE TABLE IF NOT EXISTS mart_kpi_daily(
     products_sales_known UInt32,              -- số sản phẩm có units_sold_est (không NULL)
     products_selling UInt32,                  -- units_sold_est > 0
     sales_coverage_pct Float32,               -- products_sales_known / products_observed * 100
-    is_reliable_day Bool,                     -- products_observed >= 80% trung vị 7 ngày liền trước VÀ sales_coverage_pct >= 90
+    is_reliable_day Bool,                     -- đủ sản phẩm (>= 80% trung vị 7 ngày) và độ phủ >= 90%
     active_brands UInt32,                     -- không tính member unknown
     active_sellers UInt32,                    -- không tính member unknown
     units_sold_est UInt64,
@@ -96,7 +60,7 @@ ORDER BY (full_date);
 
 
 
--- M2. Grain: 1 ngày x 1 category (leaf). Gộp lên cấp 1/2 bằng sum các thành phần
+-- M2. Grain: 1 ngày x 1 category (leaf)
 CREATE TABLE IF NOT EXISTS mart_category_daily(
     full_date Date,
     date_key UInt32,
@@ -135,9 +99,7 @@ ORDER BY (full_date, category_level_1, category_key);
 
 
 
--- M3. Grain: 1 ngày x 1 brand (đã entity resolution ở gold) x 1 category cấp 1
--- Có category_level_1 trong grain để lọc dashboard theo danh mục và tính thị phần / HHI trong từng danh mục.
--- Một brand bán ở 3 danh mục thì có 3 dòng mỗi ngày: muốn số của cả brand thì sum theo category_level_1.
+-- M3. Grain: 1 ngày x 1 brand x 1 category cấp 1
 CREATE TABLE IF NOT EXISTS mart_brand_daily(
     full_date Date,
     date_key UInt32,
@@ -173,7 +135,7 @@ ORDER BY (full_date, category_level_1, brand_key);
 
 
 
--- M4. Grain: 1 ngày x 1 seller. Lượng bán tính lại từ F2 (giống M2, M3), rating seller lấy từ F5
+-- M4. Grain: 1 ngày x 1 seller
 CREATE TABLE IF NOT EXISTS mart_seller_daily(
     full_date Date,
     date_key UInt32,
@@ -212,8 +174,7 @@ ORDER BY (full_date, seller_key);
 
 
 
--- M5. Grain: 1 ngày x 1 category cấp 1 x 1 mức giảm giá x 1 phân khúc giá
--- Trả lời: giảm giá sâu hơn có bán được nhiều hơn không, phân khúc giá nào đóng góp doanh thu
+-- M5. Grain: 1 ngày x category cấp 1 x mức giảm giá x phân khúc giá
 CREATE TABLE IF NOT EXISTS mart_price_discount_daily(
     full_date Date,
     date_key UInt32,
@@ -221,7 +182,7 @@ CREATE TABLE IF NOT EXISTS mart_price_discount_daily(
     is_reliable_day Bool,
     category_level_1 LowCardinality(String),
     discount_band LowCardinality(String),     -- '0. không giảm', '1. 1-10%', ..., '5. >= 40%' (theo avg_discount_pct)
-    price_band LowCardinality(String),        -- '0. không rõ giá', '1. < 100k', ..., '6. >= 10tr' (theo close_sell_price)
+    price_band LowCardinality(String),        -- phân khúc giá theo close_sell_price (mart_price_band)
     product_days UInt32,                      -- số dòng sản phẩm x ngày
     product_days_sales_known UInt32,          -- units_sold_est không NULL: mẫu số của "bán TB / sản phẩm / ngày"
     products_selling UInt32,
@@ -235,7 +196,7 @@ ORDER BY (full_date, category_level_1, discount_band, price_band);
 
 
 
--- M6. Grain: 1 sản phẩm (toàn bộ kỳ đã nạp). "Product 360": thuộc tính hiện tại + bán + giá + review
+-- M6. Grain: 1 sản phẩm (toàn kỳ), Product 360
 CREATE TABLE IF NOT EXISTS mart_product_scorecard(
     product_id Int64,
     title String,                             -- version hiện tại (SCD2 is_current)
@@ -297,7 +258,7 @@ CREATE TABLE IF NOT EXISTS mart_product_scorecard(
     negative_pct Nullable(Float32),           -- n_negative / n_rated_reviews * 100
     revenue_rank UInt32,                      -- 1 = doanh thu cao nhất
     revenue_cum_share_pct Float32,            -- % doanh thu lũy kế tính tới hết sản phẩm này
-    abc_class LowCardinality(String),         -- 'A' (nhóm tạo 80% doanh thu đầu) | 'B' (80-95%) | 'C' (còn lại) | 'N' (không có doanh thu)
+    abc_class LowCardinality(String),         -- A / B / C theo doanh thu lũy kế 80% / 95%, N = không có doanh thu
     as_of_date Date,                          -- ngày tin cậy cuối cùng (mart_kpi_daily) dùng cho 7d
     updated_at DATETIME('Asia/Ho_Chi_Minh') DEFAULT now()
 )
@@ -306,9 +267,7 @@ ORDER BY (product_id);
 
 
 
--- M7. Grain: 1 ngày sale x 1 sản phẩm có mặt vào ngày sale
--- Đo hiệu quả ngày sale và phát hiện giảm giá ảo bằng giá tham chiếu 30 ngày trước sự kiện
--- (cách làm giống Chỉ thị Omnibus của EU: giá "trước giảm" phải là giá thấp nhất 30 ngày trước đó).
+-- M7. Grain: 1 ngày sale x 1 sản phẩm, giá tham chiếu 30 ngày
 CREATE TABLE IF NOT EXISTS mart_sale_event_product(
     event_date Date,
     event_date_key UInt32,
@@ -346,7 +305,7 @@ ORDER BY (event_date, product_id);
 
 
 
--- M8. Grain: 1 tháng viết review (ước tính) x 1 category x 1 nhóm thâm niên reviewer
+-- M8. Grain: 1 tháng review x 1 category x 1 nhóm thâm niên
 CREATE TABLE IF NOT EXISTS mart_review_monthly(
     review_month Date,                        -- toStartOfMonth(reviewed_at_est) ; 1970-01-01 = không xác định
     category_key String,

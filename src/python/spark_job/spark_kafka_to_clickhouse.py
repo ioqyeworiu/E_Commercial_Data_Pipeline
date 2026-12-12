@@ -43,9 +43,7 @@ raw = (
 #     "timestamp"
 # ).show(5, truncate=False) 
 
-# ====== 2. PARSE JSON ======
-# Mỗi message là 1 MẢNG [{...}]. Cho mọi cột là String rồi tự ép kiểu.
-# Không khai báo additionalInfo => tự động bị bỏ.
+# ====== 2. PARSE JSON ====== mọi cột là String rồi tự ép kiểu
 item_schema = StructType([
     StructField("urlId", StringType()),
     StructField("title", StringType()),

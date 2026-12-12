@@ -45,7 +45,7 @@ with left:
         if df is not None:
             d = df.copy()
             d["band"] = d.discount_band.str.split(". ", n=1).str[-1]
-            # mốc so sánh "không giảm" (×1,00) xám, các mức giảm theo ramp xanh nhạt -> đậm
+            # Mốc không giảm màu xám, các mức giảm theo ramp xanh
             base = d.discount_band.str.startswith("0.")
             ramp = iter(theme.ordinal(int((~base).sum())))
             colors = [t.neutral if b else next(ramp) for b in base]
@@ -108,7 +108,7 @@ with card("4.3", flt, subtitle="Tham gia = sản phẩm ghi giảm ≥ 10% trong
 with card("4.4", flt, subtitle="Tỉ lệ sản phẩm theo kết luận khuyến mãi trong mỗi ngày sale (tổng = 100%). "
                                "Bảng dưới: uplift trung vị = bán ngày sale / bán TB ngày thường.") as df:
     if df is not None:
-        # mới nhất trước, theo event_date (sale_events() đã sắp sẵn). Không tách tên kiểu "D.M": có cả 'Black Friday'
+        # Sự kiện mới nhất trước (sale_events() đã sắp sẵn)
         order = [e for e in sale_events() if e in set(df.sale_event)]
         events = order + [e for e in df.sale_event.unique() if e not in order]
         verdicts = [v for v in theme.VERDICT_ORDER if v in set(df.discount_verdict)] + \

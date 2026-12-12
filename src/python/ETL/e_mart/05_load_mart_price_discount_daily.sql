@@ -1,6 +1,4 @@
--- M5. 1 dòng / ngày / category cấp 1 / mức giảm giá / phân khúc giá. Chạy sau 01.
--- Nguồn: F2, gold_dim_category, mart_kpi_daily. Phân khúc dùng hàm mart_price_band / mart_discount_band (mart_ddl.sql).
--- Mỗi sản phẩm-ngày rơi vào đúng 1 ô (discount_band theo avg_discount_pct, price_band theo close_sell_price).
+-- M5. 1 dòng / ngày / category cấp 1 / mức giảm / phân khúc giá
 DROP TABLE IF EXISTS mart_price_discount_daily__stage;
 CREATE TABLE mart_price_discount_daily__stage AS mart_price_discount_daily;
 

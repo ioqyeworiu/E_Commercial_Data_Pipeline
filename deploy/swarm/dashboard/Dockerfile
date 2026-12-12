@@ -1,8 +1,4 @@
-# Image dashboard dùng cho Swarm: code + SQL được COPY sẵn (worker không có mã nguồn, không mount).
-# Build bằng scripts/04_build_push_dashboard.sh, script gom file vào thư mục tạm có đúng cấu trúc:
-#   <ctx>/app/  = src/python/dashboard
-#   <ctx>/sql/  = src/sql_script/clickhouse/query_dashboard
-# Không thay thế src/python/dashboard/dashboard.dockerfile (bản dev, giữ nguyên).
+# Image dashboard cho Swarm: code + SQL COPY sẵn, không mount
 FROM python:3.12-slim
 
 ENV PYTHONDONTWRITEBYTECODE=1 \

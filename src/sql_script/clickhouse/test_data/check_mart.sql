@@ -1,9 +1,4 @@
--- =====================================================================================
--- Kiểm tra lớp data mart (chạy sau e_mart/01..08). Được run_test_pipeline.sh gọi ở bước "check".
---   docker exec -i clickhouse_server clickhouse-client --user=clickhouse --password=<pw> \
---       -d ecommercial_warehouse --multiquery < src/sql_script/clickhouse/test_data/check_mart.sql
--- Mỗi kiểm tra in cột ok = 1 nếu đạt.
--- =====================================================================================
+-- Kiểm tra lớp data mart, mỗi kiểm tra in ok = 1 nếu đạt
 
 SELECT 'M1. SỐ DÒNG VÀ DUNG LƯỢNG CÁC MART';
 SELECT name, total_rows, formatReadableSize(total_bytes) AS size

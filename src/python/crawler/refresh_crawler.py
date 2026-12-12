@@ -181,9 +181,7 @@ def maintain_driver_health(crawler, urls_since_restart: int) -> int:
     clear_driver_cache(crawler.driver)
     return urls_since_restart
 
-# --------------------------------------------------------------------------- #
-# Crawler chính
-# --------------------------------------------------------------------------- #
+# ---- Crawler chính ----
 class RefreshCrawler(BaseCrawler):
     def __init__(self, kafka_producer, db_engine, metric_writer_lock, **kwargs):
         super().__init__(**kwargs)
@@ -201,8 +199,7 @@ class RefreshCrawler(BaseCrawler):
                 writer.writerow(row)
 
     def _poll_loop(self, stop_event):
-        # Chạy liên tục trong suốt vòng đời crawler, không chờ queue đầy
-        # mới poll -> callback được xử lý gần như ngay khi broker ack.
+        # Poll liên tục để callback chạy ngay khi broker ack
         while not stop_event.is_set():
             try:
                 self.producer.poll(POLL_INTERVAL)
@@ -363,8 +360,7 @@ class RefreshCrawler(BaseCrawler):
                 crawling_end_at = datetime.now(tz=zone_info) ########################
 
             except Exception as e:
-                # HTML loi cau truc -> tra ve row voi cac field NOT NULL dien "",
-                # cac field nullable de None. Khong de 1 record loi lam crash ca batch.
+                # HTML loi cau truc: tra ve row rong, khong lam crash ca batch
                 print(e)
                 record = {
                     "urlId": "",

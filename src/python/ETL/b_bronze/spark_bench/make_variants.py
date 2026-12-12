@@ -29,8 +29,7 @@ READ_OLD = '''raw_product_snapshot_df = (
     .option("password", CLICKHOUSE_PASSWORD)
     .load()
 )'''
-# Bản trùng có cùng url_id (idempotency_key = sha2(url_id || observed_at)) -> mỗi nhóm trùng nằm gọn
-# trong 1 partition, nên ghép 2 partition lại vẫn đúng bằng kết quả loại trùng toàn bộ.
+# Bản trùng cùng url_id nên nằm gọn trong 1 partition
 READ_C = '''# [bench C] đọc 2 partition song song: Spark sinh 2 câu SELECT ... FROM (RAW_DEDUP_QUERY) WHERE <predicate>
 raw_product_snapshot_df = spark.read.jdbc(
     url=CLICKHOUSE_URL,

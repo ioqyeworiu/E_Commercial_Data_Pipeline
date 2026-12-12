@@ -1,18 +1,5 @@
 #!/usr/bin/env bash
-# =============================================================================
-# 00_prepare_hosts.sh - CHẠY TRÊN TỪNG MÁY (sudo), 1 lần trước khi deploy.
-# Tạo thư mục bind mount theo vai trò máy và gán quyền. Swarm KHÔNG tự tạo thư mục
-# bind mount: thiếu thư mục thì task không khởi động được.
-#
-#   sudo ROLE=manager ./00_prepare_hosts.sh   # manager-1..3 : spark-master (log, metrics)
-#   sudo ROLE=spark   ./00_prepare_hosts.sh   # spark-wk-1..3: spark-worker (log, work, local)
-#   sudo ROLE=storage ./00_prepare_hosts.sh   # storage-1..3 : keeper + kafka + clickhouse
-#   sudo ROLE=none    ./00_prepare_hosts.sh   # haproxy / dashboard / nginx: không có dữ liệu, chỉ kiểm tra múi giờ
-#   (DATA_ROOT mặc định /data/ecom)
-#
-# UID container: apache/kafka = 1000 ; clickhouse-server & clickhouse-keeper = 101 ; spark = 185.
-# Thư mục trên EFS (checkpoint, recovery) tạo bằng scripts/05_mount_efs.sh, không phải ở đây.
-# =============================================================================
+# Tạo thư mục bind mount theo ROLE, chạy sudo trên từng máy
 set -euo pipefail
 
 ROLE="${ROLE:?Đặt ROLE=manager|spark|storage|none}"
@@ -52,7 +39,7 @@ if [ "${tz}" != "Asia/Ho_Chi_Minh" ]; then
   echo "WARN: múi giờ host là '${tz}'. Chạy: sudo timedatectl set-timezone Asia/Ho_Chi_Minh"
 fi
 
-# Khuyến nghị: gắn EBS RIÊNG cho ${DATA_ROOT}. Đĩa gốc đầy (Spark spill, Kafka, ClickHouse) làm hỏng cả Docker + OS.
+# Nên gắn EBS riêng cho DATA_ROOT
 if [ "${ROLE}" != "none" ]; then
   if [ "$(df --output=source "${DATA_ROOT}" | tail -1)" = "$(df --output=source / | tail -1)" ]; then
     echo "WARN: ${DATA_ROOT} nằm cùng đĩa với / . Nên gắn một volume EBS riêng mount vào ${DATA_ROOT} (EBS không tự co, hãy chọn cỡ đủ)."
