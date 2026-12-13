@@ -662,6 +662,9 @@ configs:
   ch_profile:
     name: ecom_ch_profile_${CONFIG_VERSION:-v1}
     file: ./config/clickhouse/users.d/10-profile.xml
+  ch_backups:
+    name: ecom_ch_backups_${CONFIG_VERSION:-v1}
+    file: ./config/clickhouse/config.d/14-backups.xml
   haproxy_cfg:
     name: ecom_haproxy_cfg_${CONFIG_VERSION:-v1}
     file: ./config/haproxy/haproxy.cfg
