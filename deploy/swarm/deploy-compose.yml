@@ -326,9 +326,11 @@ services:
       - { source: ch_macros_1,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
       - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
       - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+      - { source: ch_backups,    target: /etc/clickhouse-server/config.d/14-backups.xml,     mode: 0444 }
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
     deploy:
       replicas: 1
       placement:
@@ -348,9 +350,11 @@ services:
       - { source: ch_macros_2,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
       - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
       - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+      - { source: ch_backups,    target: /etc/clickhouse-server/config.d/14-backups.xml,     mode: 0444 }
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
     deploy:
       replicas: 1
       placement:
@@ -370,9 +374,11 @@ services:
       - { source: ch_macros_3,   target: /etc/clickhouse-server/config.d/20-macros.xml,     mode: 0444 }
       - { source: ch_users_default, target: /etc/clickhouse-server/users.d/00-default-restrict.xml, mode: 0444 }
       - { source: ch_profile,    target: /etc/clickhouse-server/users.d/10-profile.xml,     mode: 0444 }
+      - { source: ch_backups,    target: /etc/clickhouse-server/config.d/14-backups.xml,     mode: 0444 }
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
     deploy:
       replicas: 1
       placement:
