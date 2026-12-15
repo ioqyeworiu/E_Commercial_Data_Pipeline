@@ -602,32 +602,32 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
-swarmpit-app:
-  image: swarmpit/swarmpit:1.10
-  environment:
-    - SWARMPIT_DB=http://swarmpit-db:5984
-    - SWARMPIT_INFLUXDB=http://swarmpit-influxdb:8086
-  volumes:
-    - /var/run/docker.sock:/var/run/docker.sock:ro
-  ports:
-    - 888:8080
-  healthcheck:
-    test: ["CMD", "curl", "-f", "http://localhost:8080"]
-    interval: 60s
-    timeout: 10s
-    retries: 3
-  networks:
-    - swarmpit-net
-  deploy:
-    resources:
-      limits:
-        memory: 1024M
-      reservations:
-        memory: 512M
-    placement:
-      constraints:
-        - node.labels.role == manager
-        - node.labels.AZ == ap-southeast-2b
+  swarmpit-app:
+    image: swarmpit/swarmpit:1.10
+    environment:
+      - SWARMPIT_DB=http://swarmpit-db:5984
+      - SWARMPIT_INFLUXDB=http://swarmpit-influxdb:8086
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    ports:
+      - 888:8080
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8080"]
+      interval: 60s
+      timeout: 10s
+      retries: 3
+    networks:
+      - swarmpit-net
+    deploy:
+      resources:
+        limits:
+          memory: 1024M
+        reservations:
+          memory: 512M
+      placement:
+        constraints:
+          - node.labels.role == manager
+          - node.labels.AZ == ap-southeast-2b
 
   swarmpit-db:
     image: treehouses/couchdb:2.3.1
