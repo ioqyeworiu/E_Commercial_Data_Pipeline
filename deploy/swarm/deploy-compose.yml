@@ -504,7 +504,9 @@ services:
     deploy:
       replicas: 1
       placement:
-        constraints: [ "node.role == manager" ]
+        constraints: 
+          - "node.role == manager"
+          - "node.labels.AZ != ap-southeast-2b" 
       resources: *spark-master-resources
       restart_policy: *restart-policy
       update_config:
@@ -600,6 +602,85 @@ services:
       restart_policy: *restart-policy
       update_config: *update-config
 
+swarmpit-app:
+  image: swarmpit/swarmpit:1.10
+  environment:
+    - SWARMPIT_DB=http://swarmpit-db:5984
+    - SWARMPIT_INFLUXDB=http://swarmpit-influxdb:8086
+  volumes:
+    - /var/run/docker.sock:/var/run/docker.sock:ro
+  ports:
+    - 888:8080
+  healthcheck:
+    test: ["CMD", "curl", "-f", "http://localhost:8080"]
+    interval: 60s
+    timeout: 10s
+    retries: 3
+  networks:
+    - swarmpit-net
+  deploy:
+    resources:
+      limits:
+        memory: 1024M
+      reservations:
+        memory: 512M
+    placement:
+      constraints:
+        - node.labels.role == manager
+        - node.labels.AZ == ap-southeast-2b
+
+  swarmpit-db:
+    image: treehouses/couchdb:2.3.1
+    volumes:
+      - ${DATA_ROOT}/couchdb:/opt/couchdb/data
+    networks:
+      - swarmpit-net
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+      placement:
+        constraints:
+          - node.labels.role == manager
+          - node.labels.AZ == ap-southeast-2b
+
+  swarmpit-influxdb:
+    image: influxdb:1.7
+    volumes:
+      - ${DATA_ROOT}/influxdb:/var/lib/influxdb
+    networks:
+      - swarmpit-net
+    deploy:
+      placement:
+        constraints:
+          - node.labels.role == manager
+          - node.labels.AZ == ap-southeast-2b
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 128M
+
+  swarmpit-agent:
+    image: swarmpit/agent:2.1
+    environment:
+      - DOCKER_API_VERSION=1.44
+    volumes:
+      - /var/run/docker.sock:/var/run/docker.sock:ro
+    networks:
+      - swarmpit-net
+    deploy:
+      mode: global
+      labels:
+        swarmpit.agent: 'true'
+      resources:
+        limits:
+          memory: 64M
+        reservations:
+          memory: 32M
+
 # Mạng overlay, attachable để job/crawler join được
 networks:
   kafka-net:
@@ -623,6 +704,10 @@ networks:
     ipam:
       config:
         - subnet: ${SPARK_NET_SUBNET:?thiếu SPARK_NET_SUBNET trong env/stack.env}
+  swarmpit-net:
+    name: swarmpit-net
+    driver: overlay
+    attachable: true
 
 # Swarm configs bất biến: đổi nội dung thì tăng CONFIG_VERSION
 configs:
