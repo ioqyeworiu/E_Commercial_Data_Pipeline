@@ -118,8 +118,8 @@ def inject_css() -> None:
         .page-icon {{ flex: 0 0 44px; height: 44px; border-radius: 12px; background: {t.accent_bg}; color: {primary};
                       display: flex; align-items: center; justify-content: center; }}
         .page-icon .ms {{ font-size: 26px; }}
-        h1.page-title {{ font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.25;
-                         margin: 0 0 .2rem 0; padding: 0; color: {t.ink}; }}
+        h1.page-title {{ font-size: 1.75rem; font-weight: 700; letter-spacing: -0.02em; line-height: 1.6;
+                         margin: 0 0 .1rem 0; padding: .1rem 0 0 0; color: {t.ink}; overflow: visible; }}
         p.page-intro {{ color: {t.ink2}; font-size: .95rem; line-height: 1.55; margin: 0; max-width: 980px; }}
 
         /* ---- card biểu đồ + thanh bộ lọc */
@@ -129,14 +129,14 @@ def inject_css() -> None:
         .card-head {{ display: flex; align-items: baseline; gap: .55rem; margin-bottom: .15rem; }}
         .card-head .qid {{ font-size: .72rem; font-weight: 650; color: {t.accent_ink}; background: {t.accent_bg};
                            border-radius: 999px; padding: 2px 9px; font-variant-numeric: tabular-nums; white-space: nowrap; }}
-        .card-head .card-title {{ font-size: 1.04rem; font-weight: 650; color: {t.ink}; line-height: 1.4; letter-spacing: -0.01em; }}
+        .card-head .card-title {{ font-size: 1.04rem; font-weight: 650; color: {t.ink}; line-height: 1.5; letter-spacing: -0.01em; }}
         .card-sub {{ color: {t.ink2}; font-size: .86rem; line-height: 1.5; margin: 0 0 .4rem 0; }}
         .insight {{ display: flex; align-items: center; gap: .5rem; background: {t.accent_bg}; color: {t.accent_ink};
                     border-radius: 10px; padding: .45rem .75rem; font-size: .86rem; font-weight: 550; margin: .2rem 0 .1rem 0; }}
         .insight .ms {{ font-size: 18px; color: {primary}; }}
 
         /* ---- section */
-        .section-title {{ display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 700;
+        .section-title {{ display: flex; align-items: center; gap: .6rem; font-size: 1.15rem; font-weight: 700; line-height: 1.5;
                           letter-spacing: -0.01em; color: {t.ink}; margin: 1.4rem 0 .15rem 0; }}
         .section-title::before {{ content: ""; flex: 0 0 4px; height: 1.15em; border-radius: 2px; background: {primary}; }}
         .section-sub {{ color: {t.ink2}; font-size: .88rem; margin: 0 0 .55rem calc(4px + .6rem); }}
@@ -185,6 +185,9 @@ def inject_css() -> None:
         .prod-title {{ font-size: 1.25rem; font-weight: 700; letter-spacing: -0.01em; color: {t.ink}; margin: .15rem 0 .25rem 0; line-height: 1.4; }}
         .prod-meta {{ color: {t.ink2}; font-size: .9rem; margin-bottom: .2rem; }}
         .note {{ color: {t.muted}; font-size: .8rem; }}
+        .legend {{ display: flex; flex-wrap: wrap; gap: .25rem 1.1rem; margin: .15rem 0 .35rem 0; font-size: .82rem; color: {t.ink2}; }}
+        .legend span {{ display: inline-flex; align-items: center; gap: .4rem; }}
+        .legend i {{ width: 11px; height: 11px; border-radius: 3px; display: inline-block; box-shadow: inset 0 0 0 1px rgba(0,0,0,.10); }}
         </style>
         """,
         unsafe_allow_html=True,
@@ -236,15 +239,33 @@ def default_light_theme() -> None:
 # ---------------------------------------------------------------------------------------------------
 # Tiêu đề trang / section
 # ---------------------------------------------------------------------------------------------------
-def page_header(dashboard_no: int, title: str) -> None:
-    d = catalog().dashboards.get(dashboard_no)
-    intro = d.intro if d else ""
-    if "Câu hỏi:" in intro:
-        intro = "Câu hỏi: " + intro.split("Câu hỏi:", 1)[1].strip()
+_SEQ = "_card_seq"
+
+
+def next_no() -> str:
+    """Số thứ tự card kế tiếp của trang đang vẽ, theo thứ tự từ trên xuống: "5.1", "5.2", ..."""
+    s = st.session_state.get(_SEQ) or {"dash": 0, "n": 0}
+    s["n"] += 1
+    st.session_state[_SEQ] = s
+    return f"{s['dash']}.{s['n']}"
+
+
+def page_header(dashboard_no: int, title: str, *, intro: bool = True) -> None:
+    """Tiêu đề trang. intro=False: ẩn dòng "Câu hỏi: ..." (mô tả lấy từ SQL catalog) dưới tiêu đề.
+
+    Đồng thời đặt lại bộ đếm số thứ tự card của trang (xem next_no)."""
+    st.session_state[_SEQ] = {"dash": dashboard_no, "n": 0}
+    text = ""
+    if intro:
+        d = catalog().dashboards.get(dashboard_no)
+        text = d.intro if d else ""
+        if "Câu hỏi:" in text:
+            text = "Câu hỏi: " + text.split("Câu hỏi:", 1)[1].strip()
     icon = PAGE_ICONS.get(dashboard_no, "monitoring")
+    intro_html = f"<p class='page-intro'>{html.escape(text)}</p>" if text else ""
     st.markdown(
         f"<div class='page-head'><div class='page-icon'><span class='ms'>{icon}</span></div><div>"
-        f"<h1 class='page-title'>{html.escape(title)}</h1><p class='page-intro'>{html.escape(intro)}</p></div></div>",
+        f"<h1 class='page-title'>{html.escape(title)}</h1>{intro_html}</div></div>",
         unsafe_allow_html=True,
     )
 
@@ -271,7 +292,9 @@ def _is_control_flow(exc: BaseException) -> bool:
         any(k in type(exc).__name__ for k in ("Rerun", "Stop", "ScriptControl"))
 
 
-def card_header(qid: str, subtitle: str | None = None) -> None:
+def card_header(qid: str, subtitle: str | None = None, *, no: str | None = None) -> None:
+    """Tiêu đề card. Nhãn tròn hiện số thứ tự hiển thị của trang (no, mặc định tự đánh từ trên xuống), không phải mã truy vấn;
+    mã truy vấn vẫn nằm trong tooltip (?)."""
     q = catalog()[qid]
     help_parts = []
     if q.notes:
@@ -280,7 +303,7 @@ def card_header(qid: str, subtitle: str | None = None) -> None:
         help_parts.append(f"Gợi ý biểu đồ trong SQL: {q.chart_hint}")
     help_parts.append(f"Nguồn: `{q.source}` · truy vấn [{q.qid}]")
     st.markdown(
-        f"<div class='card-head'><span class='qid'>{q.qid}</span>"
+        f"<div class='card-head'><span class='qid'>{no or next_no()}</span>"
         f"<span class='card-title'>{html.escape(q.title)}</span></div>"
         + (f"<div class='card-sub'>{html.escape(subtitle)}</div>" if subtitle else ""),
         unsafe_allow_html=True,
@@ -290,7 +313,7 @@ def card_header(qid: str, subtitle: str | None = None) -> None:
 
 @contextmanager
 def card(qid: str, flt: dict | None = None, *, subtitle: str | None = None, df: pd.DataFrame | None = None,
-         table: bool = True, table_df: pd.DataFrame | None = None, border: bool = True
+         table: bool = True, table_df: pd.DataFrame | None = None, border: bool = True, no: str | None = None
          ) -> Iterator[pd.DataFrame | None]:
     """Khung một biểu đồ: tiêu đề [x.y] lấy từ SQL, chạy truy vấn, empty state, bảng dữ liệu + CSV.
 
@@ -299,7 +322,7 @@ def card(qid: str, flt: dict | None = None, *, subtitle: str | None = None, df: 
             ...vẽ...
     """
     with st.container(border=border, key=f"card-{qid.replace('.', '-')}" if border else None):
-        card_header(qid, subtitle)
+        card_header(qid, subtitle, no=no)
         if df is None:
             try:
                 df = run(qid, flt or {})
@@ -319,6 +342,18 @@ def card(qid: str, flt: dict | None = None, *, subtitle: str | None = None, df: 
             st.error(f"Lỗi khi vẽ [{qid}]: {exc}")
         if table:
             data_expander(qid, table_df if table_df is not None else df)
+
+
+def legend(items: list[tuple[str, str]]) -> None:
+    """Chú thích màu một dòng, đặt ngay dưới biểu đồ / bảng: legend([(màu, "ý nghĩa"), ...])."""
+    body = "".join(f"<span><i style='background:{col}'></i>{html.escape(txt)}</span>" for col, txt in items)
+    st.markdown(f"<div class='legend'>{body}</div>", unsafe_allow_html=True)
+
+
+def card_title(title: str, *, no: str | None = None, help: str | None = None) -> None:
+    """Tiêu đề cho card tự dựng (không gắn một truy vấn): cùng kiểu và cùng bộ đếm số thứ tự với card_header."""
+    st.markdown(f"<div class='card-head'><span class='qid'>{no or next_no()}</span>"
+                f"<span class='card-title'>{html.escape(title)}</span></div>", unsafe_allow_html=True, help=help)
 
 
 def data_expander(qid: str, df: pd.DataFrame) -> None:

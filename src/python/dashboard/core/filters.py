@@ -92,9 +92,8 @@ def filter_bar(*, dates: bool = True, category: bool = True, note: str | None = 
                 ss.f_cat = ""
             cols[i].selectbox("Danh mục cấp 1", opts, key="f_cat", persist_state="session",
                               format_func=lambda v: "Tất cả danh mục" if v == "" else v)
-        else:
-            cols[i].markdown(f"<div class='note'>{note or 'Trang này tính trên toàn sàn.'}</div>",
-                             unsafe_allow_html=True)
+        elif note:   # chỉ hiện khi trang tự truyền ghi chú; không còn câu mặc định "Trang này tính trên toàn sàn."
+            cols[i].markdown(f"<div class='note'>{note}</div>", unsafe_allow_html=True)
         flt = current()
         if dates:
             n = (flt["date_to"] - flt["date_from"]).days + 1
@@ -103,7 +102,7 @@ def filter_bar(*, dates: bool = True, category: bool = True, note: str | None = 
             extra = f" · {note}" if note and category else ""
             st.caption(
                 f"Kỳ đang xem: {flt['date_from']:%d/%m/%Y} – {flt['date_to']:%d/%m/%Y} ({fmt_num(n)} ngày) · "
-                f"kỳ so sánh: {p_from:%d/%m} – {p_to:%d/%m} · chỉ tính ngày crawl đủ (is_reliable_day){extra}"
+                f"kỳ so sánh: {p_from:%d/%m} – {p_to:%d/%m}{extra}"
             )
         elif note and category:
             st.caption(note)
