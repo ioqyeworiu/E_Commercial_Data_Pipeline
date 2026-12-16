@@ -667,6 +667,9 @@ services:
     image: swarmpit/agent:2.1
     environment:
       - DOCKER_API_VERSION=1.44
+      - EVENT_ENDPOINT=http://swarmpit-app:8080/events
+      - HEALTH_CHECK_ENDPOINT=http://swarmpit-app:8080/version
+      - INFLUXDB_URL=http://swarmpit-influxdb:8086
     volumes:
       - /var/run/docker.sock:/var/run/docker.sock:ro
     networks:
