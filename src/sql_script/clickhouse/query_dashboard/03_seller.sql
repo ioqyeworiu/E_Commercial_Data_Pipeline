@@ -253,3 +253,62 @@ FROM scored
 WHERE risk_score > 0
 ORDER BY risk_score DESC, revenue DESC
 LIMIT 50;
+
+
+-- [3.7] Doanh thu theo danh mục chính của seller | Biểu đồ: bar ngang xếp chồng (Official / Seller thường)
+-- Mỗi dòng một danh mục chính (main_category_level_1 của seller), tách doanh thu của shop official và shop thường.
+-- Khi lọc một danh mục cấp 1 thì chỉ còn đúng danh mục đó.
+WITH
+    {date_from:Date} AS d_from,
+    {date_to:Date} AS d_to
+SELECT
+    main_category_level_1 AS main_category,
+    sumIf(revenue_est, is_official) AS official_revenue,
+    sumIf(revenue_est, NOT is_official) AS regular_revenue
+FROM mart_seller_daily
+WHERE is_reliable_day AND NOT seller_is_unknown
+  AND full_date BETWEEN d_from AND d_to
+  AND ({category_l1:String} = '' OR main_category_level_1 = {category_l1:String})
+GROUP BY main_category
+HAVING official_revenue + regular_revenue > 0
+ORDER BY official_revenue + regular_revenue DESC, main_category;
+
+
+-- [3.8] Top 3 seller rating cao nhất và top 3 rating thấp nhất | Biểu đồ: 2 bảng (tên seller, số lượt đánh giá, rating)
+-- Rating và số lượt đánh giá lấy ở ngày cuối cùng có dữ liệu trong kỳ. Chỉ xét seller có từ 30 lượt đánh giá.
+-- rating_group = 'high' (rating giảm dần) hoặc 'low' (rating tăng dần), mỗi nhóm tối đa 3 dòng, rk = thứ hạng trong nhóm.
+WITH
+    {date_from:Date} AS d_from,
+    {date_to:Date} AS d_to,
+    sellers AS (
+        SELECT
+            seller_key,
+            any(seller_name) AS seller_name,
+            argMax(seller_rate_eod, full_date) AS rating_last,
+            argMax(seller_rate_cnt_eod, full_date) AS rating_cnt_last
+        FROM mart_seller_daily
+        WHERE is_reliable_day AND NOT seller_is_unknown
+          AND full_date BETWEEN d_from AND d_to
+          AND ({category_l1:String} = '' OR main_category_level_1 = {category_l1:String})
+        GROUP BY seller_key
+        HAVING rating_cnt_last >= 30
+    ),
+    ranked AS (
+        SELECT
+            seller_key,
+            seller_name,
+            rating_last,
+            rating_cnt_last,
+            row_number() OVER (ORDER BY rating_last DESC, rating_cnt_last DESC, seller_key) AS rk_high,
+            row_number() OVER (ORDER BY rating_last ASC, rating_cnt_last DESC, seller_key) AS rk_low
+        FROM sellers
+    )
+SELECT
+    if(rk_high <= 3, 'high', 'low') AS rating_group,
+    if(rk_high <= 3, rk_high, rk_low) AS rk,
+    seller_name,
+    rating_cnt_last AS seller_rating_cnt,
+    round(rating_last, 2) AS seller_rating
+FROM ranked
+WHERE rk_high <= 3 OR rk_low <= 3
+ORDER BY rating_group DESC, rk;

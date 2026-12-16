@@ -155,3 +155,58 @@ WHERE is_reliable_day
   AND full_date BETWEEN {date_from:Date} AND {date_to:Date}
 GROUP BY day_of_week
 ORDER BY day_of_week;
+
+
+-- [1.7] Top 10 thương hiệu theo doanh thu | Biểu đồ: bar ngang (nhãn = thị phần, 3 brand đầu tô xanh)
+-- Thị phần tính trên mọi brand đã biết của toàn sàn (không tính "Không rõ thương hiệu"), nên 10 brand này
+-- cộng lại nhỏ hơn 100%: phần còn lại là đuôi dài. Cùng nguồn và quy ước với [2.3]; bản đầy đủ hơn
+-- (rating, % giảm, tăng trưởng, lọc theo danh mục) xem Dashboard 2.
+SELECT
+    any(brand_name) AS brand_name,
+    sum(revenue_est) AS revenue,
+    round(revenue / sum(revenue) OVER () * 100, 2) AS revenue_share_pct,
+    sum(units_sold_est) AS units,
+    round(revenue / nullIf(units, 0)) AS avg_selling_price,
+    brand_key
+FROM mart_brand_daily
+WHERE is_reliable_day AND NOT brand_is_unknown
+  AND full_date BETWEEN {date_from:Date} AND {date_to:Date}
+GROUP BY brand_key
+HAVING revenue > 0
+ORDER BY revenue DESC
+LIMIT 10;
+
+
+-- [1.8] Cơ cấu theo phân khúc giá | Biểu đồ: column nhóm (% lượt sản phẩm-ngày so với % doanh thu mỗi phân khúc)
+-- Cột "% sản phẩm" tính theo lượt sản phẩm-ngày (product_days), không phải số sản phẩm duy nhất. Phân khúc có
+-- % doanh thu cao hơn % sản phẩm là phân khúc "đáng tiền" hơn kích thước của nó. price_band có tiền tố số
+-- để sắp đúng thứ tự; bỏ nhóm "không rõ giá".
+SELECT
+    price_band,
+    sum(product_days) AS product_days_total,
+    sum(revenue_est) AS revenue,
+    round(product_days_total / sum(product_days_total) OVER () * 100, 1) AS products_share_pct,
+    round(revenue / sum(revenue) OVER () * 100, 1) AS revenue_share_pct
+FROM mart_price_discount_daily
+WHERE is_reliable_day
+  AND full_date BETWEEN {date_from:Date} AND {date_to:Date}
+  AND price_band != '0. không rõ giá'
+GROUP BY price_band
+ORDER BY price_band;
+
+
+-- [1.9] Phân bố số sao toàn sàn | Biểu đồ: bar ngang 5 -> 1 sao (xanh = 5 sao, cam = 1 sao)
+-- KHÔNG lọc theo date_from/date_to: ngày viết review chỉ là ước tính và review trải từ 2019 tới nay, trong khi
+-- dữ liệu bán chỉ có từ 10/2026 (xem ghi chú đầu Dashboard 5). Đây là bức tranh chất lượng chung của toàn bộ review
+-- có sao; khác với "Rating TB" ở [1.1] (sao TB sản phẩm trong kỳ). Bản lọc theo danh mục: [5.2].
+SELECT
+    stars,
+    reviews,
+    round(reviews / sum(reviews) OVER () * 100, 1) AS pct
+FROM (
+    SELECT
+        sum(star_1) AS s1, sum(star_2) AS s2, sum(star_3) AS s3, sum(star_4) AS s4, sum(star_5) AS s5
+    FROM mart_review_monthly
+)
+ARRAY JOIN [5, 4, 3, 2, 1] AS stars, [s5, s4, s3, s2, s1] AS reviews
+ORDER BY stars DESC;
