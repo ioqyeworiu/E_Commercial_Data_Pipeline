@@ -1,5 +1,5 @@
 <clickhouse>
     <backups>
-        <allowed_path>/var/lib/clickhouse/backups/</allowed_path>
+        <allowed_path>/var/lib/clickhouse/data/backups/</allowed_path>
     </backups>
 </clickhouse>

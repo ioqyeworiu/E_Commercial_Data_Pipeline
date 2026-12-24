@@ -330,7 +330,7 @@ services:
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
-      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/data/backups
     ports:
     - { target: 8123,   published: 8123,   protocol: tcp, mode: host }  
     deploy:
@@ -356,7 +356,7 @@ services:
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
-      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/data/backups
     deploy:
       replicas: 1
       placement:
@@ -380,7 +380,7 @@ services:
     volumes:
       - ${DATA_ROOT}/clickhouse/data:/var/lib/clickhouse
       - ${DATA_ROOT}/clickhouse/logs:/var/log/clickhouse-server
-      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/backups
+      - ${DATA_ROOT}/clickhouse/backups:/var/lib/clickhouse/data/backups
     deploy:
       replicas: 1
       placement:
